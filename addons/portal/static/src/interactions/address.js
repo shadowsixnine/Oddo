@@ -149,11 +149,17 @@ export class CustomerAddress extends Interaction {
             this.el.querySelectorAll('.is-invalid').forEach(element => {
                 if (!result.invalid_fields.includes(element.name)) {
                     element.classList.remove('is-invalid');
+                    element.removeAttribute('aria-invalid');
                 }
             })
-            result.invalid_fields.forEach(
-                fieldName => this.addressForm[fieldName].classList.add('is-invalid')
-            );
+            result.invalid_fields.forEach(fieldName => {
+                // A returned name may not match any input; skip it instead of throwing.
+                const field = this.addressForm[fieldName];
+                if (field) {
+                    field.classList.add('is-invalid');
+                    field.setAttribute('aria-invalid', 'true');
+                }
+            });
 
             // Display the error messages
             // NOTE: setCustomValidity is not used as we would have to reset the error msg on
