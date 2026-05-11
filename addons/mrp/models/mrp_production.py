@@ -2260,6 +2260,16 @@ class MrpProduction(models.Model):
         backorders = productions_to_backorder and productions_to_backorder._split_productions()
         backorders = backorders - productions_to_backorder
 
+        for production in self.filtered(lambda p: not p.uom_id.is_zero(production.qty_producing)):
+            scrapped_components = production.all_move_raw_ids.filtered(lambda m: m.is_scrap).mapped('product_id')
+            production.move_raw_ids.filtered(
+                lambda m: (
+                    not m.picked
+                    and not m.manual_consumption
+                    and m.product_id in scrapped_components
+                ),
+            ).picked = True
+
         productions_not_to_backorder._post_inventory(cancel_backorder=True)
         productions_to_backorder._post_inventory(cancel_backorder=True)
 
