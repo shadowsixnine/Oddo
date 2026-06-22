@@ -1267,6 +1267,20 @@ class AccountJournal(models.Model):
         if not recipients:
             return
 
+        removed_emails = set()
+
+        if author_partner_id := self.env.context.get('einvoice_notification_author_id'):
+            if sender_email := self.env['res.partner'].browse(author_partner_id).email:
+                removed_emails.update(email_normalize_all(sender_email))
+
+        if sales_person_email := invoice.invoice_user_id.email:
+            removed_emails.update(email_normalize_all(sales_person_email))
+
+        recipients -= removed_emails
+
+        if not recipients:
+            return
+
         if not (template := self.env.ref('account.mail_template_invoice_subscriber', raise_if_not_found=False)):
             # we add the template in stable, thus this might happen if the module was not upgraded
             self._notify_einvoices_received(invoice)
