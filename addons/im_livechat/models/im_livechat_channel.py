@@ -613,7 +613,6 @@ class Im_LivechatChannel(models.Model):
             'default_message': self.default_message,
             "channel_name": self.name,
             "channel_id": self.id,
-            "review_link": self.review_link,
         }
 
     def get_livechat_info(self, username=None):

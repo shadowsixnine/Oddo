@@ -1345,7 +1345,7 @@ class TestDiscussFullPerformance(HttpCase, MailCommon):
         return {}
 
     def _expected_result_for_livechat_channel(self):
-        return {"id": self.im_livechat_channel.id, "name": "support"}
+        return {"id": self.im_livechat_channel.id, "name": "support", "review_link": False}
 
     def _expected_result_for_livechat_member_history(self, channel):
         member_0 = channel.with_user(self.users[0]).self_member_id
