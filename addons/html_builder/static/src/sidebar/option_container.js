@@ -38,7 +38,6 @@ export class OptionsContainer extends BaseOptionComponent {
         useVisibilityObserver(this.contentRef, useApplyVisibility("root"));
 
         this.rootRef = useRef("root");
-        this.titleRef = useRef("title");
         useListener(browser, "focusin", this.updateOverlayPreview.bind(this));
         useListener(browser, "pointermove", this.updateOverlayPreview.bind(this));
         useExternalListener(this.document, "pointermove", this.updateOverlayPreview);
@@ -84,15 +83,6 @@ export class OptionsContainer extends BaseOptionComponent {
             : "";
 
         return (title || getSnippetName(this.env.getEditingElement())) + titleExtraInfo;
-    }
-
-    updateTitleTooltip(ev) {
-        if (!ev.currentTarget.dataset.tooltip) {
-            const titleEl = this.titleRef.el;
-            if (titleEl.offsetWidth < titleEl.scrollWidth) {
-                ev.currentTarget.dataset.tooltip = this.title;
-            }
-        }
     }
 
     /** @param {PointerEvent | FocusEvent} ev */

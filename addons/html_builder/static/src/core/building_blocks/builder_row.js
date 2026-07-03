@@ -52,8 +52,6 @@ export class BuilderRow extends Component {
             this.collapseContentId = uniqueId("builder_collapse_content_");
         }
 
-        this.labelWrapperRef = useRef("label-wrapper");
-        this.labelRef = useRef("label");
         this.rootRef = useRef("root");
         let isMounted = false;
 
@@ -109,26 +107,6 @@ export class BuilderRow extends Component {
         );
 
         useLayoutEffect(() => refreshSublevelLines(this.rootRef.el));
-    }
-
-    appendTooltip(ev) {
-        if (
-            !this.labelRef.el ||
-            !this.labelWrapperRef.el ||
-            this.labelWrapperRef.el.dataset.tooltip
-        ) {
-            return;
-        }
-        const isLabelTooLong = this.labelRef.el.offsetWidth < this.labelRef.el.scrollWidth;
-        if (isLabelTooLong) {
-            this.labelWrapperRef.el.dataset.tooltip = this.props.tooltip
-                ? `${this.props.label}\u00A0: ${this.props.tooltip}`
-                : this.props.label;
-        } else if (this.props.tooltip) {
-            this.labelWrapperRef.el.dataset.tooltip = this.props.tooltip;
-        } else {
-            this.labelWrapperRef.el.dataset.tooltip = "";
-        }
     }
 
     getLevelClass() {
