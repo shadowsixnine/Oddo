@@ -7,6 +7,15 @@ import {
 import { sectionAndNoteFieldOne2Many } from "@account/components/section_and_note_fields_backend/section_and_note_fields_backend";
 import { registry } from '@web/core/registry';
 
+import { rpc } from "@web/core/network/rpc";
+import { serializeDateTime } from "@web/core/l10n/dates";
+import { uuid } from "@web/core/utils/strings";
+
+import { ComboConfiguratorDialog } from "@sale/js/combo_configurator_dialog/combo_configurator_dialog";
+import { ProductCombo } from "@sale/js/models/product_combo";
+import { getLinkedSaleOrderLines, serializeComboItem } from "@sale/js/sale_utils";
+import { useService } from "@web/core/utils/hooks";
+
 function getComboRecords(listRecords, record) {
     const comboRecords = [];
 
@@ -60,7 +69,6 @@ export class SaleOrderLineListRenderer extends ProductLabelSectionAndNoteListRen
     setup() {
         super.setup();
         this.priceColumns.push('discount');
-
         useSubEnv({
             shouldCollapse: this.shouldCollapse.bind(this),
         });
@@ -213,6 +221,133 @@ export class SaleOrderLineOne2Many extends ProductLabelSectionAndNoteOne2Many {
         ...ProductLabelSectionAndNoteOne2Many.components,
         ListRenderer: SaleOrderLineListRenderer,
     };
+
+    setup() {
+        super.setup();
+        this.dialog = useService("dialog");
+    }
+
+    async openRecord(record) {
+        if (record.data.product_type === "combo") {
+            const edit = true;
+            const saleOrder = record.model.root.data;
+            const comboLineRecord = record;
+            const comboItemLineRecords = getLinkedSaleOrderLines(comboLineRecord)
+                .filter(record => !!record.data.combo_item_id);
+            const selectedComboItems = await Promise.all(comboItemLineRecords.map(async record => ({
+                id: record.data.combo_item_id?.id,
+                no_variant_ptav_ids: edit ? this._getNoVariantPtavIds(record.data) : [],
+                custom_ptavs: edit ? await this._getCustomPtavs(record.data) : [],
+            })));
+            const { combos, ...remainingData } = await rpc('/sale/combo_configurator/get_data', {
+                product_tmpl_id: comboLineRecord.data.product_template_id.id,
+                currency_id: comboLineRecord.data.currency_id.id,
+                quantity: comboLineRecord.data.product_uom_qty,
+                date: serializeDateTime(saleOrder.date_order),
+                company_id: saleOrder.company_id.id,
+                pricelist_id: saleOrder.pricelist_id.id,
+                selected_combo_items: selectedComboItems,
+            });
+
+            const comboChoices = combos.map(combo => new ProductCombo(combo));
+            const preselectedComboItems = comboChoices
+                .map(combo => combo.preselectedComboItem)
+                .filter(Boolean);
+            if (preselectedComboItems.length === comboChoices.length) {
+                return this.handleComboSave(
+                    { 'quantity': remainingData.quantity },
+                    preselectedComboItems,
+                    edit,
+                    comboLineRecord,
+                );
+            }
+            return this.dialog.add(ComboConfiguratorDialog, {
+                combos: comboChoices,
+                ...remainingData,
+                company_id: saleOrder.company_id.id,
+                pricelist_id: saleOrder.pricelist_id.id,
+                date: serializeDateTime(saleOrder.date_order),
+                edit: edit,
+                save: async (comboProductData, selectedComboItems) => {
+                    this.handleComboSave(
+                        comboProductData,
+                        selectedComboItems,
+                        edit,
+                        comboLineRecord,
+                    );
+                },
+                discard: () => saleOrder.order_line.delete(comboLineRecord),
+                deleteRecord: async () => {
+                    await comboLineRecord.update({
+                        selected_combo_items: "[]",
+                    });
+                    await saleOrder.order_line.delete(comboLineRecord);
+                },
+            });
+        }
+        if (!record.data.combo_item_id?.id) {
+            //if the selected record is not part of a combo, open it
+            return super.openRecord(record);
+        }
+    }
+
+    async handleComboSave(comboProductData, selectedComboItems, edit, comboLineRecord ) {
+        const saleOrder = comboLineRecord.model.root.data;
+        saleOrder.order_line.leaveEditMode();
+        const comboLineValues = {
+            product_uom_qty: comboProductData.quantity,
+            selected_combo_items: JSON.stringify(selectedComboItems.map(serializeComboItem)),
+        };
+        if (!edit) {
+            comboLineValues.virtual_id = uuid();
+        }
+        await comboLineRecord.update(comboLineValues);
+        await saleOrder.order_line._sort();
+    }
+
+    /**
+     * Return the `no_variant` PTAV ids of the provided sale order line.
+     *
+     * @param saleOrderLine The sale order line
+     * @return {Number[]} The sale order line's `no_variant` PTAV ids.
+     */
+    _getNoVariantPtavIds(saleOrderLine) {
+        return saleOrderLine.product_no_variant_attribute_value_ids.currentIds;
+    }
+
+    /**
+     * Return the custom PTAVs of the provided sale order line.
+     *
+     * @param saleOrderLine The sale order line
+     * @return {Promise<CustomPtav[]>} The sale order line's custom PTAVs.
+     */
+    async _getCustomPtavs(saleOrderLine) {
+        // `product.attribute.custom.value` records are not loaded in the view because sub templates
+        // are not loaded in list views. Therefore, we fetch them from the server if the record was
+        // saved. Otherwise, we use the value stored on the line.
+        const customPtavIds = saleOrderLine.product_custom_attribute_value_ids;
+        let customPtavs = [];
+        if (customPtavIds.records[0]?.isNew) {
+            customPtavs = customPtavIds.records.map(record => record.data);
+        } else if (customPtavIds.currentIds.length) {
+            const specification = {
+                custom_product_template_attribute_value_id: {
+                    fields: { id: {} },
+                },
+                custom_value: {},
+            };
+            customPtavs = await this.orm.webRead(
+                'product.attribute.custom.value',
+                customPtavIds.currentIds,
+                { specification },
+            );
+        }
+        return customPtavs.map(customPtav => ({
+            id: customPtav.custom_product_template_attribute_value_id &&
+                customPtav.custom_product_template_attribute_value_id.id,
+            value: customPtav.custom_value,
+        }));
+    }
 }
 export const saleOrderLineOne2Many = {
     ...productLabelSectionAndNoteOne2Many,
