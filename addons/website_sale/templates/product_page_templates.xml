@@ -123,11 +123,35 @@
                                         class="o_wsale_product_details_content_section o_wsale_product_details_content_section_price mb-4"
                                     >
                                         <t t-call="website_sale.product_price"/>
+<<<<<<< d8938a92f59aec5fb19d66d0b619899b024f757c
                                         <t
                                             t-if="combination_info.get('base_unit_price')"
                                             t-call="website_sale.base_unit_price"
                                             base_unit_price="combination_info['base_unit_price']"
                                         />
+||||||| 1e2788594026473edbc2883f2ed542a3f9c528d4
+                                        <small
+                                            t-if="combination_info.get('base_unit_price')"
+                                            class="text-muted o_base_unit_price_wrapper d-block d-none"
+                                        >
+                                            (<t
+                                                t-call="website_sale.base_unit_price"
+                                                product="product"
+                                                base_unit_price="combination_info['base_unit_price']"
+                                            />)
+                                        </small>
+=======
+                                        <small
+                                            t-if="'base_unit_price' in combination_info"
+                                            class="text-muted o_base_unit_price_wrapper d-block d-none"
+                                        >
+                                            (<t
+                                                t-call="website_sale.base_unit_price"
+                                                product="product"
+                                                base_unit_price="combination_info['base_unit_price']"
+                                            />)
+                                        </small>
+>>>>>>> beb4381133445e43ab5c97204af2f4f9d76d568f
                                     </div>
 
                                     <t name="variant_info">
@@ -633,11 +657,33 @@
                 <span name="o_wsale_cta_wrapper_boxed_price_label" class="text-muted">Price</span>
                 <div>
                     <t t-call="website_sale.product_price"/>
+<<<<<<< d8938a92f59aec5fb19d66d0b619899b024f757c
                     <t
                         t-if="combination_info.get('base_unit_price')"
                         t-call="website_sale.base_unit_price"
                         base_unit_price="combination_info['base_unit_price']"
                     />
+||||||| 1e2788594026473edbc2883f2ed542a3f9c528d4
+                    <small
+                        t-if="combination_info.get('base_unit_price')"
+                        class="ms-1 text-muted o_base_unit_price_wrapper d-none"
+                    >
+                        <t
+                            t-call="website_sale.base_unit_price"
+                            base_unit_price="combination_info['base_unit_price']"
+                        />
+                    </small>
+=======
+                    <small
+                        t-if="'base_unit_price' in combination_info"
+                        class="ms-1 text-muted o_base_unit_price_wrapper d-none"
+                    >
+                        <t
+                            t-call="website_sale.base_unit_price"
+                            base_unit_price="combination_info['base_unit_price']"
+                        />
+                    </small>
+>>>>>>> beb4381133445e43ab5c97204af2f4f9d76d568f
                 </div>
             </div>
         </xpath>
