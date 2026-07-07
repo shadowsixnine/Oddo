@@ -91,12 +91,12 @@ export class AttendeeCalendarModel extends CalendarModel {
     async loadFilterSection(fieldName, filterInfo, previousSection) {
         const result = await super.loadFilterSection(fieldName, filterInfo, previousSection);
         if (result?.fieldName === "calendar_id") {
-            result?.filters?.map(f => {
+            result?.filters?.forEach(f => {
                 if (f.isPrimary) {
                     // reuse existing canRemove field on parent component
-                    f['canRemove'] = false
+                    f.canRemove = false;
                 }
-            })
+            });
         }
         if (result?.fieldName === "partner_ids") {
             if (result?.filters) {
@@ -113,7 +113,7 @@ export class AttendeeCalendarModel extends CalendarModel {
     }
 
     /**
-     * @ override FRBIN TODO
+     * @ override
      */
     computeFiltersDomain(data) {
         const filteredData = {...data, filterSections: Object.fromEntries(
@@ -235,6 +235,10 @@ export class AttendeeCalendarModel extends CalendarModel {
                     record._recordId = recordId;
                     newRecords[recordId] = record;
                     duplicatedRecords++;
+                }
+                // If the event is displayed because of calendar filters and the user is not attending, we still need to display it.
+                if (duplicatedRecords === 0) {
+                    newRecords[event.id] = event
                 }
             }
             data.records = newRecords;
