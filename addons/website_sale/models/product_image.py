@@ -28,7 +28,10 @@ class ProductImage(models.Model):
         string="Can Image 1024 be zoomed", compute="_compute_can_image_1024_be_zoomed", store=True
     )
 
-    attribute_value_ids = fields.Many2many("product.template.attribute.value")
+    attribute_value_ids = fields.Many2many(
+        comodel_name="product.template.attribute.value",
+        relation="product_image_attribute_value_rel",
+    )
     has_attribute_value = fields.Boolean(compute="_compute_has_attribute_value", store=True)
     image_type = fields.Selection(
         selection=[("primary", "Primary"), ("secondary", "Secondary")], default=False
@@ -66,12 +69,21 @@ class ProductImage(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         images = super().create(vals_list)
-        images.product_tmpl_id._update_images_type()
+        images.product_tmpl_id._update_images_assignments()
+        images.product_tmpl_id.product_variant_ids._update_computed_main_image()
         return images
 
     def write(self, vals):
         res = super().write(vals)
 
-        if {"sequence", "attribute_value_ids", "image_1920", "video_url"} & vals.keys():
-            self.product_tmpl_id._update_images_type()
+        if {"sequence", "attribute_value_ids", "image_1920"} & vals.keys():
+            self.product_tmpl_id._update_images_assignments()
+            self.product_tmpl_id.product_variant_ids._update_computed_main_image()
+        return res
+
+    def unlink(self):
+        product_templates = self.mapped("product_tmpl_id")
+        res = super().unlink()
+        product_templates._update_images_assignments(restore_computed=True)
+        product_templates.product_variant_ids._update_computed_main_image(restore_computed=True)
         return res

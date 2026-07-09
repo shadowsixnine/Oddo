@@ -131,7 +131,7 @@ class ProductTemplate(models.Model):
         string="Website Sequence",
         help="Determine the display order in the Website E-commerce",
         default=_default_website_sequence,
-        init_storage='_init_column_website_sequence',
+        init_storage="_init_column_website_sequence",
         copy=False,
         index=True,
     )
@@ -157,6 +157,7 @@ class ProductTemplate(models.Model):
         inverse_name="product_tmpl_id",
         copy=True,
     )
+    computed_main_image_id = fields.Many2one("product.image")
 
     compare_list_price = fields.Monetary(
         string="Compare to Price",
@@ -166,7 +167,7 @@ class ProductTemplate(models.Model):
     variants_default_code = fields.Char(
         compute="_compute_variants_default_code",
         store=True,
-        init_storage='_init_column_variants_default_code',
+        init_storage="_init_column_variants_default_code",
         index="trigram",
         help="Technical field to enhance performance when looking up default code of product"
         "variants (LIKE/ILIKE)",
@@ -272,16 +273,13 @@ class ProductTemplate(models.Model):
                 template.product_variant_ids.filtered("default_code").mapped("default_code")
             )
 
-    @api.depends("product_template_image_ids.image_type")
+    @api.depends("computed_main_image_id")
     def _compute_image_1920(self):
         super()._compute_image_1920()
-        for template in self:
-            template_images = template.product_template_image_ids
-            template_images_content = [image.image_1920.content for image in template_images]
-            if not template.image_1920 or template.image_1920.content in template_images_content:
-                template.image_1920 = template_images.filtered(
-                    lambda image: image.image_type == "primary"
-                ).image_1920
+        for template in self.filtered("computed_main_image_id"):
+            template.with_context(
+                from_computed_image=True
+            ).image_1920 = template.computed_main_image_id.image_1920
 
     # === CRUD METHODS ===#
 
@@ -295,8 +293,8 @@ class ProductTemplate(models.Model):
                 "suggest_accessory_products": not vals.get("accessory_product_ids"),
                 "suggest_alternative_products": not vals.get("alternative_product_ids"),
             })
-            if vals.get("product_template_image_ids"):
-                record._update_images_type()
+            if vals.get("product_template_image_ids") and not vals.get("image_1920"):
+                record._update_images_assignments()
         return records
 
     def write(self, vals):
@@ -314,30 +312,25 @@ class ProductTemplate(models.Model):
                     else v
                 ),
             )
-        images_before_update = {template: template.image_1920.content for template in self}
+
+        if vals.get("image_1920") and not self.env.context.get("from_computed_image"):
+            vals["computed_main_image_id"] = False
+
         res = super().write(vals)
+
+        if vals.get("image_1920") and not self.env.context.get("from_computed_image"):
+            self._update_images_assignments()
 
         if "image_1920" in vals and not vals["image_1920"]:
             images_to_unlink = self.env["product.image"]
-            templates_to_update = self.env["product.template"]
-
             for template in self:
-                removed_image = template.product_template_image_ids.filtered(
-                    lambda image: (
-                        image.image_1920
-                        and image.image_1920.content == images_before_update[template]
-                    )
-                )
-                if removed_image:
-                    images_to_unlink |= removed_image
+                if template.computed_main_image_id:
+                    images_to_unlink |= template.computed_main_image_id
                 else:
-                    templates_to_update |= template
+                    template._update_images_assignments()
 
-            images_to_unlink.unlink()
-            templates_to_update._update_images_type()
-
-        if vals.get("image_1920") and not self.env.context.get("skip_updating_type"):
-            self._update_images_type()
+            if images_to_unlink:
+                images_to_unlink.unlink()
 
         return res
 
@@ -398,44 +391,47 @@ class ProductTemplate(models.Model):
         })
         self._update_suggested_products()
 
-    def _update_images_type(self):
-        """Update primary and secondary image assignments for the template.
+    def _update_images_assignments(self, restore_computed=False):
+        """Update image type assignments and the computed main image.
 
-        If the template does not have a distinct main image, the first non-attribute
-        image is marked as primary and the second non-attribute image, if any, is
-        marked as secondary. If no non-attribute image exists, the first image of
-        the first product variant is used as the primary image.
+        If the template has no manually assigned main image, already uses a computed
+        one, or `restore_computed` is `True`, the first non-attribute image is
+        selected as the computed main image and marked as primary. The second
+        non-attribute image, if any, is marked as secondary. If no non-attribute
+        image exists, the first variant image of the first valid variant is used as
+        the computed main image and marked as primary.
 
-        If the template already has a distinct main image, the first non-attribute
-        image is marked as secondary.
+        Otherwise, the manually assigned main image is preserved, and only the first
+        non-attribute image, if any, is marked as secondary.
         """
         for template in self:
             template_images = template.product_template_image_ids
             if not template_images:
+                template.computed_main_image_id = False
                 continue
             template_images.image_type = False
 
             non_attribute_images = template_images.filtered(
                 lambda image: not image.has_attribute_value
             ).sorted("sequence")[:2]
-
-            template_images_content = [
-                image.image_1920.content for image in template_images.filtered("image_1920")
-            ]
-
-            if not template.image_1920 or template.image_1920.content in template_images_content:
+            if not template.image_1920 or template.computed_main_image_id or restore_computed:
                 images_to_assign = non_attribute_images
 
                 if not images_to_assign:
-                    images_to_assign = (
-                        template._create_first_product_variant().variant_image_ids.sorted(
-                            "sequence"
-                        )[:1]
+                    first_variant = template._get_variant_for_combination(
+                        template._get_first_possible_combination()
                     )
+                    images_to_assign = first_variant.variant_image_ids.sorted("sequence")[:1]
 
                 if images_to_assign:
+                    if images_to_assign[0].video_url:
+                        raise ValidationError(
+                            template.env._("You can't use a video as the product's main image.")
+                        )
                     images_to_assign[0].image_type = "primary"
                     images_to_assign[1:2].image_type = "secondary"
+
+                    template.computed_main_image_id = images_to_assign[0]
 
             elif non_attribute_images:
                 non_attribute_images[0].image_type = "secondary"
@@ -1214,9 +1210,11 @@ class ProductTemplate(models.Model):
         _logger.debug(
             "Table '%s': setting default value of new column %s to unique values for each row",
             self._table,
-            'website_sequence',
+            "website_sequence",
         )
-        self.env.cr.execute(SQL("SELECT id FROM %s WHERE website_sequence IS NULL", SQL.identifier(self._table)))
+        self.env.cr.execute(
+            SQL("SELECT id FROM %s WHERE website_sequence IS NULL", SQL.identifier(self._table))
+        )
         prod_tmpl_ids = self.env.cr.dictfetchall()
         max_seq = self._default_website_sequence()
         query = f"""
@@ -1319,7 +1317,11 @@ class ProductTemplate(models.Model):
         Template Extra Images.
         """
         self.ensure_one()
-        return list({self} | set(self.product_template_image_ids))
+        extra_images = list(self.product_template_image_ids)
+        if extra_images and extra_images[0] == self.computed_main_image_id:
+            extra_images = extra_images[1:]
+
+        return [self] + extra_images
 
     def _get_product_page_documents(self, variant=None):
         self.ensure_one()

@@ -121,7 +121,7 @@ class TestWebsiteAllPerformance(TestWebsitePerformanceCommon, TestWebsitePriceLi
             'image_1920': blue_image,
             'product_tmpl_id': cls.productC.product_tmpl_id.id,
         }, {
-            'name': 'Variant image',
+            'name': 'Template image 2',
             'image_1920': red_image,
             'product_tmpl_id': cls.productC.product_tmpl_id.id,
         }])
@@ -294,7 +294,7 @@ class TestWebsiteAllPerformance(TestWebsitePerformanceCommon, TestWebsitePriceLi
         html = self.url_open('/shop').text
         self.assertIn(f'<img src="/web/image/product.template/{self.productC.product_tmpl_id.id}/', html)
         self.assertIn(f'<img src="/web/image/product.template/{self.productA.product_tmpl_id.id}/', html)
-        self.assertIn(f'<img src="/web/image/product.image/{self.product_images.ids[1]}/', html)
+        self.assertIn(f'<img src="/web/image/product.image/{self.product_images.ids[0]}/', html)
 
         # To add queries here you must ask the permission to al
         queries = {

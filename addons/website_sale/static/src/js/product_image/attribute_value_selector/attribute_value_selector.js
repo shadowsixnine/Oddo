@@ -3,7 +3,7 @@ import { Dropdown } from "@web/core/dropdown/dropdown";
 import { useDropdownState } from "@web/core/dropdown/dropdown_hooks";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { _t } from "@web/core/l10n/translation";
-import { x2ManyCommands } from "@web/core/orm_service";
+import { x2ManyCommands } from "@web/core/orm_plugin";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
@@ -18,7 +18,7 @@ export class AttributeValueSelector extends Component {
     setup() {
         this.orm = useService("orm");
         this.state = proxy({
-            selectedValues: new Set(),
+            selectedValues: new Set(this.props.record.data[this.props.name].currentIds),
         });
 
         this.dropdownState = useDropdownState();
@@ -52,15 +52,7 @@ export class AttributeValueSelector extends Component {
     }
 
     get selectedValuesCount() {
-        return this.props.record.data[this.props.name].count || _t("All");
-    }
-
-    /**
-     * Synchronize the local selection state with the current field values before
-     * the dropdown is opened.
-     */
-    async beforeOpen() {
-        this.state.selectedValues = new Set(this.props.record.data[this.props.name].currentIds);
+        return this.state.selectedValues.size || _t("All");
     }
 
     /**
@@ -83,18 +75,18 @@ export class AttributeValueSelector extends Component {
      */
     onDropdownStateChanged(isOpen) {
         if (!isOpen) {
-            const initialValues = this.props.record.data[this.props.name].currentIds || [];
-            const finalValues = [...this.state.selectedValues];
+            const initialValues = new Set(this.props.record.data[this.props.name].currentIds || []);
+            const finalValues = this.state.selectedValues;
 
             if (
-                initialValues.length === finalValues.length &&
-                initialValues.every((value) => finalValues.includes(value))
+                initialValues.size === finalValues.size &&
+                [...initialValues].every((value) => finalValues.has(value))
             ) {
                 return;
             }
 
             this.props.record.update({
-                [this.props.name]: [x2ManyCommands.set(finalValues)],
+                [this.props.name]: [x2ManyCommands.set([...finalValues])],
             });
         }
     }

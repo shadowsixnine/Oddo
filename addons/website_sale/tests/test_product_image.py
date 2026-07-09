@@ -137,17 +137,9 @@ class TestWebsiteSaleImage(HttpCaseWithWebsiteUser):
         self.assertFalse(self.template.product_template_image_ids[0].can_image_1024_be_zoomed)
         self.assertFalse(self.template.product_template_image_ids[1].can_image_1024_be_zoomed)
         self.assertFalse(self.product_red.can_image_1024_be_zoomed)
-        self.assertFalse(
-            self.product_red.variant_image_ids.filtered(lambda img: img.attribute_value_ids)[
-                0
-            ].can_image_1024_be_zoomed
-        )
+        self.assertFalse(self.product_red.variant_image_ids[0].can_image_1024_be_zoomed)
         self.assertTrue(self.product_green.can_image_1024_be_zoomed)
-        self.assertTrue(
-            self.product_green.variant_image_ids.filtered(lambda img: img.attribute_value_ids)[
-                0
-            ].can_image_1024_be_zoomed
-        )
+        self.assertTrue(self.product_green.variant_image_ids[0].can_image_1024_be_zoomed)
 
         # jpeg encoding is changing the color a bit
         jpeg_blue = (65, 105, 227)
@@ -263,17 +255,6 @@ class TestWebsiteSaleImage(HttpCaseWithWebsiteUser):
             self.product_green._get_images()[0].image_1920.content, self.green_image.content
         )
 
-        # CASE: display variant fallback after variant o2m, correct fallback
-        # write on the variant field, otherwise it will write on the fallback
-        self.product_green.image_variant_1920 = False
-        images = self.product_green._get_images()
-        # images on fields are resized to max 1920
-        image_png = binary_to_image(images[1].image_1920)
-        self.assertEqual(images[0].image_1920.content, image_gif.content)
-        self.assertEqual(image_png.size, (1268, 1920))
-        self.assertEqual(images[2].image_1920.content, image_gif.content)
-        self.assertEqual(images[3].image_1920.content, image_svg.content)
-
     def test_02_image_holder(self):
         image = _create_image(color="#FF0000", dims=(800, 500))
 
@@ -329,7 +310,7 @@ class TestWebsiteSaleImage(HttpCaseWithWebsiteUser):
             'name': 'A Colorful Image',
             'image_1920': image_red,
             'website_published': True,
-            'product_variant_image_ids': [
+            'product_template_image_ids': [
                 Command.create({'name': 'image 1', 'image_1920': image_green}),
                 Command.create({'name': 'image 2', 'image_1920': image_blue}),
                 Command.create({'name': 'image 3', 'image_1920': image_purple}),

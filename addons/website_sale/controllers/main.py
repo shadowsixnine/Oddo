@@ -909,13 +909,13 @@ class WebsiteSale(payment_portal.PaymentPortal):
 
         main_image_is_computed = (
             product.variant_image_ids
-            and product.variant_image_ids[:1].image_1920.content == product.image_1920.content
+            and product.variant_image_ids[0].image_1920.content == product.image_1920.content
         )
 
         if main_image_is_computed:
             product_images = list(product._get_all_extra_images_to_display())
             if image_to_resequence._name != "product.image":
-                image_to_resequence = product.variant_image_ids[:1]
+                image_to_resequence = product.variant_image_ids[0]
         else:
             product_images = (product or product_template)._get_images()
 
@@ -960,7 +960,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
                 # would invalidate the other value that is still lazily bound to its attachment.
                 main_image_data = main_image.image_1920.content
                 additional_image_data = additional_image.image_1920.content
-                main_image.with_context(skip_updating_type=True).image_1920 = BinaryBytes(additional_image_data)
+                main_image.image_1920 = BinaryBytes(additional_image_data)
                 additional_image.image_1920 = BinaryBytes(main_image_data)
                 additional_image.name = main_image.name  # Update image name but not product name.
 

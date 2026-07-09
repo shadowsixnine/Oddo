@@ -188,7 +188,7 @@ class TestProductPictureController(HttpCase):
         self.product.product_template_image_ids.invalidate_recordset(["image_1920"])
         with MockRequest(self.product.env, website=self.website):
             self.WebsiteSaleController.resequence_product_image(
-                images[2]._name, images[2].id, "first"
+                images[2]._name, images[2].id, "first", self.product.id
             )
         self.env["product.image"].invalidate_model()
         self.product.invalidate_recordset()
@@ -315,6 +315,8 @@ class TestProductVideoUpload(HttpCase):
             )
 
     def test_video_upload(self):
+        self.product.image_1920 = self.mock_b64_image
+
         # Upload a video to the product
         self._upload_video()
 
@@ -328,6 +330,14 @@ class TestProductVideoUpload(HttpCase):
 
         # Verify that the video was added as part of the media
         self.assertEqual(len(self.product.product_template_image_ids), 1)
+
+    def test_upload_video_without_main_image(self):
+        """Uploading a video without a main image should raise a validation error.
+
+        A video cannot become the product's main media.
+        """
+        with self.assertRaises(ValidationError):
+            self._upload_video()
 
     def test_video_upload_invalid(self):
         # Try to upload invalid video data (e.g., empty src)

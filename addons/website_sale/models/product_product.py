@@ -4,17 +4,19 @@ from collections import OrderedDict
 from urllib.parse import urlencode, urlparse
 
 from odoo import api, fields, models
+from odoo.exceptions import ValidationError
 from odoo.http import request
 
 
 class ProductProduct(models.Model):
-    _name = 'product.product'
+    _name = "product.product"
     _inherit = ["product.product", "website.structured_data.mixin"]
     _mail_post_access = "read"
 
     variant_ribbon_id = fields.Many2one(string="Variant Ribbon", comodel_name="product.ribbon")
     website_id = fields.Many2one(related="product_tmpl_id.website_id", readonly=False)
 
+    computed_main_image_id = fields.Many2one("product.image")
     product_template_image_ids = fields.One2many(
         related="product_tmpl_id.product_template_image_ids", readonly=False
     )
@@ -39,7 +41,7 @@ class ProductProduct(models.Model):
 
     # === COMPUTE METHODS ===#
 
-    @api.depends("product_template_image_ids", "product_template_image_ids.attribute_value_ids")
+    @api.depends("product_template_image_ids")
     def _compute_variant_image_ids(self):
         for product in self:
             variant_ptavs = product.product_template_attribute_value_ids
@@ -56,19 +58,13 @@ class ProductProduct(models.Model):
                 )
             )
 
-    @api.depends("variant_image_ids")
+    @api.depends("computed_main_image_id")
     def _compute_image_variant_1920(self):
         super()._compute_image_variant_1920()
-        for product in self:
-            product_images_content = [
-                image.image_1920.content
-                for image in product.variant_image_ids.filtered("image_1920")
-            ]
-            if product.variant_image_ids and (
-                not product.image_variant_1920
-                or product.image_variant_1920.content in product_images_content
-            ):
-                product.image_variant_1920 = product.variant_image_ids[0].image_1920
+        for product in self.filtered("computed_main_image_id"):
+            product.with_context(
+                from_computed_image=True
+            ).image_variant_1920 = product.computed_main_image_id.image_1920
 
     @api.depends_context("lang")
     @api.depends("product_tmpl_id.website_url", "product_template_attribute_value_ids")
@@ -86,7 +82,7 @@ class ProductProduct(models.Model):
     # === CRUD METHODS === #
 
     def write(self, vals):
-        if not vals.get("active"):
+        if "active" in vals and not vals["active"]:
             # unlink draft lines containing the archived product
             self.env["sale.order.line"].sudo().search([
                 ("state", "=", "draft"),
@@ -94,24 +90,21 @@ class ProductProduct(models.Model):
                 ("order_id", "any", [("website_id", "!=", False)]),
             ]).unlink()
 
-        images_before_update = {product: product.image_variant_1920.content for product in self}
+        if vals.get("image_variant_1920") and not self.env.context.get("from_computed_image"):
+            vals["computed_main_image_id"] = False
+
         res = super().write(vals)
 
-        if "image_1920" in vals and not vals["image_1920"]:
+        if "image_variant_1920" in vals and not vals["image_variant_1920"]:
             images_to_unlink = self.env["product.image"]
             for product in self:
-                removed_image = product.variant_image_ids.filtered(
-                    lambda image: (
-                        image.image_1920
-                        and image.image_1920.content == images_before_update[product]
-                    )
-                )
-                if removed_image:
-                    images_to_unlink |= removed_image
+                if product.computed_main_image_id:
+                    images_to_unlink |= product.computed_main_image_id
                 else:
-                    self.env.add_to_compute(product._fields["image_variant_1920"], product)
+                    product._update_computed_main_image()
 
-            images_to_unlink.unlink()
+            if images_to_unlink:
+                images_to_unlink.unlink()
 
         return res
 
@@ -139,11 +132,11 @@ class ProductProduct(models.Model):
         from different models (template, variant and image).
 
         It contains in this order: the main image of the variant (which will fall back on the first
-        extra image of variant, if unset), the Variant Extra Images.
+        extra image of the variant, if unset), the Variant Extra Images.
         """
         self.ensure_one()
         extra_images = list(self._get_all_extra_images_to_display())
-        if extra_images and extra_images[0].image_1920.content == self.image_1920.content:
+        if extra_images and extra_images[0] == self.computed_main_image_id:
             extra_images = extra_images[1:]
 
         return [self] + extra_images
@@ -198,7 +191,7 @@ class ProductProduct(models.Model):
         """JSON-LD payload describing the variant as a https://schema.org/Product."""
         self.ensure_one()
 
-        website = self.env.website or self.env['website'].browse(self.env.context.get('host_id'))
+        website = self.env.website or self.env["website"].browse(self.env.context.get("host_id"))
         base_url = website.get_base_url()
         product_price = request.pricelist._get_product_price(
             self, quantity=1, currency=website.currency_id
@@ -206,14 +199,11 @@ class ProductProduct(models.Model):
         # Use sudo to access cross-company taxes.
         price = self._apply_taxes_to_price(product_price, website.currency_id, website=website)
 
-        offer = {
-            "@type": "Offer",
-            "price": price,
-            "priceCurrency": website.currency_id.name,
-        }
+        offer = {"@type": "Offer", "price": price, "priceCurrency": website.currency_id.name}
         if self.is_product_variant and self.is_storable:
             offer["availability"] = (
-                "https://schema.org/OutOfStock" if self._is_sold_out()
+                "https://schema.org/OutOfStock"
+                if self._is_sold_out()
                 else "https://schema.org/InStock"
             )
 
@@ -280,6 +270,27 @@ class ProductProduct(models.Model):
         return self.variant_image_ids.sorted("sequence") + self.product_template_image_ids.filtered(
             lambda image: not image.has_attribute_value
         ).sorted("sequence")
+
+    def _update_computed_main_image(self, restore_computed=False):
+        """Set the computed main image for products.
+
+        The first variant image (by sequence) is used as the computed main image
+        when the product has no manually assigned main image, already uses a
+        computed one, or when `restore_computed` is `True`.
+        """
+        for product in self:
+            product_images = product.variant_image_ids
+            if not product_images:
+                product.computed_main_image_id = False
+                continue
+
+            if not product.image_variant_1920 or product.computed_main_image_id or restore_computed:
+                first_product_image = product_images.sorted("sequence")[0]
+                if first_product_image.video_url:
+                    raise ValidationError(
+                        product.env._("You can't use a video as the product's main image.")
+                    )
+                product.computed_main_image_id = first_product_image
 
     def _is_in_wishlist(self):
         if not self:
@@ -375,7 +386,7 @@ class ProductProduct(models.Model):
             return self._get_available_uoms()[:1] or self.uom_id
         return super()._get_main_uom()
 
-    def _get_extra_tracking_values(self, *, res_model=None, res_id=None, **_kwargs):
+    def _get_extra_tracking_values(self, res_model=None, res_id=None, **_kwargs):
         extra_tracking_values = {}
         if res_model == self._name and res_id:
             extra_tracking_values["product_id"] = res_id
