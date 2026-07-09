@@ -2,6 +2,7 @@
 
 from odoo import _, models
 from odoo.exceptions import ValidationError
+from odoo.fields import Domain
 
 
 class StockMove(models.Model):
@@ -20,6 +21,20 @@ class StockMove(models.Model):
             res['category'] = 'picking_entry'
         return res
 
+<<<<<<< 1652d8b050ae5c2483253f2fb970474bf0bf144d
+||||||| d422b57ade901d871d6b43fa760e578d533830f2
+    def _get_valid_moves_domain(self):
+        return ['&', ('picking_id.project_id', '!=', False), ('picking_type_id.analytic_costs', '!=', False)]
+
+=======
+    def _get_valid_moves_domain(self):
+        return ['&', ('picking_id.project_id', '!=', False), ('picking_type_id.analytic_costs', '!=', False)]
+
+    def _create_analytic_move(self):
+        domain = Domain.OR([[('picking_id', '=', False)], self._get_valid_moves_domain()])
+        super(StockMove, self.filtered_domain(domain))._create_analytic_move()
+
+>>>>>>> cc8bf4a8db20eb6419b261311e9d7bde79a192c1
     def _prepare_analytic_lines(self):
         res = super()._prepare_analytic_lines()
         if res and self.picking_id:
