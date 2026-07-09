@@ -80,7 +80,7 @@ class CalendarCalendar(models.Model):
         self._create_odoo_calendars(new)
         # Delete
         deleted_odoo = self.browse(deleted.odoo_ids(self.env)).filtered(lambda c: not c.is_primary)
-        if deleted_odoo:
+        if deleted_odoo and deleted_odoo.calendar_user:
             deleted_odoo.calendar_user.unlink()
         # Update
         for calendar in updated:

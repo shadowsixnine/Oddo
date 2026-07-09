@@ -60,6 +60,14 @@ class CalendarCalendarUser(models.Model):
 
         return super().write(vals)
 
+    def unlink(self):
+        for record in self:
+            """ If we unlink the last user from a calendar, we should also delete the calendar."""
+            if record.calendar_id and record.calendar_id.active and len(record.calendar_id.calendar_users) == 1:
+                record.calendar_id.sudo().unlink()  # This will cascade delete this record as well, no need to call super
+            else:
+                super().unlink()
+
     @api.model
     def _get_writeable_fields(self):
         return {'is_filter_active', 'is_filter_checked', 'filter_color', 'label'}
