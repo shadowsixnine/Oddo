@@ -264,10 +264,10 @@ export class ColorPlugin extends Plugin {
             return;
         }
         const selection = this.dependencies.selection.getEditableSelection();
-        let targetedNodes;
+        let targetedNodes, zws;
         // Get the <font> nodes to color
         if (selection.isCollapsed) {
-            const zws = this.dependencies.format.getOrCreateZws();
+            zws = this.dependencies.format.getOrCreateZws();
             this.dependencies.selection.setSelection(
                 {
                     anchorNode: zws,
@@ -443,6 +443,19 @@ export class ColorPlugin extends Plugin {
                 ["FONT", "SPAN"].includes(font.nodeName) &&
                 (!font.hasAttribute("style") || !color)
             ) {
+                if (zws) {
+                    unwrapContents(font);
+                    this.dependencies.selection.setSelection(
+                        {
+                            anchorNode: zws,
+                            anchorOffset: 0,
+                            focusNode: zws,
+                            focusOffset: 1,
+                        },
+                        { normalize: false }
+                    );
+                    return;
+                }
                 const parent = font.parentNode;
                 if (
                     font.childNodes.length === 1 &&
