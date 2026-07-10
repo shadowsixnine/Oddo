@@ -32,6 +32,13 @@ class MailGuest(models.Model):
     lang = fields.Selection(string="Language", selection=_lang_get)
     timezone = fields.Selection(string="Timezone", selection=_tz_get)
     channel_ids = fields.Many2many(string="Channels", comodel_name='discuss.channel', relation='discuss_channel_member', column1='guest_id', column2='channel_id', copy=False)
+    pending_channel_ids = fields.Many2many(
+        string="Pending Channels",
+        comodel_name="discuss.channel",
+        relation="discuss_channel_pending_guest",
+        column1="guest_id",
+        column2="channel_id",
+    )
     presence_ids = fields.One2many("mail.presence", "guest_id", groups="base.group_system")
     # sudo: mail.guest - can access presence of accessible guest
     im_status = fields.Selection(

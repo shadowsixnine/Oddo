@@ -50,6 +50,19 @@ class PublicPageController(http.Controller):
         store = Store().add_global_values(isChannelTokenSecret=True)
         return self._response_discuss_channel_invitation(store, channel, guest_email)
 
+    @mail_route("/chat/<int:channel_id>/join", methods=["POST"], type="jsonrpc", auth="public")
+    def discuss_channel_invitation_join(self, channel_id):
+        user, guest = self.env["res.users"]._get_current_persona()
+        if not guest and not user:
+            raise NotFound()
+        channel = self.env["discuss.channel"].search_fetch([("id", "=", channel_id)])
+        if not channel:
+            raise NotFound()
+        store = Store()
+        member = channel._add_pending_member_to_channel(user=user, guest=guest)
+        store.add(member, "_store_member_fields")
+        return store
+
     @mail_route("/discuss/channel/<int:channel_id>", methods=["GET"], type="http", auth="public")
     def discuss_channel(self, channel_id, *, debug=None, highlight_message_id=None, fullscreen=None):
         # highlight_message_id and fullscreen are used JS side by parsing the query string
@@ -104,6 +117,7 @@ class PublicPageController(http.Controller):
                 guest_name=guest_email or "",
                 country_code=request.geoip.country_code,
                 timezone=request.env["mail.guest"]._get_timezone_from_request(request),
+                pending=not guest_already_known and request.env.user._is_public(),
             )
         if guest_email and not guest.email:
             # sudo - mail.guest: writing email address of self guest is allowed

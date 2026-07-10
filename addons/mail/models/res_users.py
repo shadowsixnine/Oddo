@@ -80,6 +80,13 @@ class ResUsers(models.Model):
         default='default',
     )
     has_external_mail_server = fields.Boolean(compute='_compute_has_external_mail_server', compute_sudo=True)
+    pending_channel_ids = fields.Many2many(
+        comodel_name="discuss.channel",
+        relation="discuss_channel_pending_user",
+        column1="user_id",
+        column2="channel_id",
+        copy=False,
+    )
 
     def _compute_has_external_mail_server(self):
         self.has_external_mail_server = self.env['ir.config_parameter'].sudo().get_bool(

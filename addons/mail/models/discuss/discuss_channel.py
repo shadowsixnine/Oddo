@@ -130,6 +130,20 @@ class DiscussChannel(models.Model):
         compute="_compute_channel_name_member_ids",
         help="Members from which the channel name is computed when the name field is empty.",
     )
+    pending_members_user = fields.Many2many(
+        "res.users",
+        relation="discuss_channel_pending_user",
+        column1="channel_id",
+        column2="user_id",
+        help="Partners that are going to join the channel but have not yet joined."
+    )
+    pending_members_guest = fields.Many2many(
+        "mail.guest",
+        relation="discuss_channel_pending_guest",
+        column1="channel_id",
+        column2="guest_id",
+        help="Guests that are going to join the channel but have not yet joined."
+    )
     _from_message_id_unique = models.Constraint(
         'UNIQUE(from_message_id)',
         'Messages can only be linked to one sub-channel',
@@ -320,7 +334,14 @@ class DiscussChannel(models.Model):
     @api.depends('channel_member_ids')
     def _compute_is_member(self):
         for channel in self:
-            channel.is_member = bool(channel.self_member_id)
+            user, guest = self.env["res.users"]._get_current_persona()
+            channel.is_member = (
+                bool(channel.self_member_id)
+                # sudo: discuss.channel - allowed to check membership without read access
+                or (user and user in channel.sudo().pending_members_user)
+                # sudo: discuss.channel - allowed to check membership without read access
+                or (guest and guest in channel.sudo().pending_members_guest)
+            )
 
     def _search_is_member(self, operator, operand):
         if operator != 'in':
@@ -333,10 +354,10 @@ class DiscussChannel(models.Model):
         user, guest = self.env["res.users"]._get_current_persona()
         if guest:
             # sudo: discuss.channel - sudo for performance, just checking existence
-            channels = guest.sudo().channel_ids
+            channels = guest.sudo().channel_ids | guest.sudo().pending_channel_ids
         elif user:
             # sudo: discuss.channel - sudo for performance, just checking existence
-            channels = user.partner_id.sudo().channel_ids
+            channels = user.partner_id.sudo().channel_ids | user.sudo().pending_channel_ids
         else:
             channels = self.env["discuss.channel"]
         return [('id', 'in', channels.ids)]
@@ -1356,6 +1377,7 @@ class DiscussChannel(models.Model):
         country_code,
         create_member_params=None,
         post_joined_message=True,
+        pending=False,
     ):
         """
         :param guest_name: name of the persona
@@ -1364,6 +1386,9 @@ class DiscussChannel(models.Model):
 
         :param dict create_member_params: optional parameters to pass to the
             channel member create function.
+        :param pending: whether to add the persona to the pending list instead of
+            creating a member immediately. Pending members will be added to the channel
+            when the persona is ready to join the channel (e.g. after accepting an invitation).
 
         :rtype: tuple[partner, guest]
         """
@@ -1372,17 +1397,45 @@ class DiscussChannel(models.Model):
         if member := self.self_member_id:
             return member.partner_id, member.guest_id
         if not self.env.user._is_public():
-            self._add_members(users=self.env.user, post_joined_message=post_joined_message)
+            if pending:
+                self.pending_members_user |= self.env.user
+            else:
+                self._add_members(users=self.env.user, post_joined_message=post_joined_message)
         else:
             guest = guest._get_or_create_guest(
                 guest_name=guest_name, country_code=country_code, timezone=timezone
             )
-            self.with_context(guest=guest)._add_members(
+            if pending:
+                self.pending_members_guest |= guest
+            else:
+                self.with_context(guest=guest)._add_members(
+                    guests=guest,
+                    create_member_params=create_member_params,
+                    post_joined_message=post_joined_message,
+                )
+        return self.env.user.partner_id if not guest else self.env["res.partner"], guest
+
+    def _add_pending_member_to_channel(
+        self,
+        user=None,
+        guest=None,
+        post_joined_message=True,
+        create_member_params=None,
+    ):
+        self.ensure_one()
+        if not (user := self.env.user)._is_public() and user in self.pending_members_user:
+            self.pending_members_user -= user
+            return self._add_members(users=user, post_joined_message=post_joined_message)
+        if guest and guest in self.sudo().pending_members_guest:
+            self.sudo().pending_members_guest -= guest
+            # sudo - discuss.channel.member: creating a member for a guest is acceptable
+            # when the guest is already in the channel (pending_guests) and has access to it.
+            return self.with_context(guest=guest).sudo()._add_members(
                 guests=guest,
                 create_member_params=create_member_params,
                 post_joined_message=post_joined_message,
             )
-        return self.env.user.partner_id if not guest else self.env["res.partner"], guest
+        return self.env["discuss.channel.member"]
 
     def _store_target(self):
         return (self, None)

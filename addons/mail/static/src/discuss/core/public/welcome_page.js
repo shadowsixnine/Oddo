@@ -6,6 +6,7 @@ import { AvatarStack } from "@mail/discuss/core/common/avatar_stack";
 import { browser } from "@web/core/browser/browser";
 import { useService } from "@web/core/utils/hooks";
 import { useLayoutEffect, useSubEnv } from "@web/owl2/utils";
+import { rpc } from "@web/core/network/rpc";
 
 export class WelcomePage extends Component {
     static template = "mail.WelcomePage";
@@ -73,10 +74,17 @@ export class WelcomePage extends Component {
         this.state.isDescriptionUnfolded = true;
     }
 
+    async addGuestOrUserToChannel() {
+        const member = await rpc(`/chat/${this.channel.id}/join`);
+        this.store.insert(member);
+    }
+
     async joinChannel() {
+        const userPromises = [this.addGuestOrUserToChannel()];
         if (!this.store.self_user) {
-            await this.store.self_guest?.updateGuestName(this.state.userName.trim());
+            userPromises.push(this.store.self_guest?.updateGuestName(this.state.userName.trim()));
         }
+        await Promise.all(userPromises);
         browser.localStorage.setItem("discuss_call_preview_join_mute", !this.state.hasMicrophone);
         browser.localStorage.setItem(
             "discuss_call_preview_join_video",

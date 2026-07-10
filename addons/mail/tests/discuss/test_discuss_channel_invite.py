@@ -108,8 +108,8 @@ class TestDiscussChannelInvite(HttpCase, MailCommon):
         self.url_open(
             f"{group_chat.invitation_url}?email_token={hash_sign(self.env, 'mail.invite_email', 'alfred@test.com')}"
         )
-        self.assertEqual(group_chat.channel_member_ids.guest_id.email, "alfred@test.com")
-        self.assertEqual(group_chat.channel_member_ids.guest_id.name, "alfred@test.com")
+        self.assertEqual(group_chat.pending_members_guest.email, "alfred@test.com")
+        self.assertEqual(group_chat.pending_members_guest.name, "alfred@test.com")
         # Guest email is updated if empty when invited from email
         guest = self.env["mail.guest"].create({"name": "Alice"})
         self.assertFalse(guest.email)
@@ -210,3 +210,17 @@ class TestDiscussChannelInvite(HttpCase, MailCommon):
         self.assertEqual(response.status_code, 404)
         response = self.url_open(new_url)
         self.assertEqual(response.status_code, 200)
+
+    def test_08_guest_invitation_adds_member_to_channel(self):
+        bob = new_test_user(self.env, "bob", groups="base.group_user", email="bob@test.com")
+        group_chat = (
+            self.env["discuss.channel"].with_user(bob)._create_group(users_to=bob)
+        )
+        self.start_tour(
+            f"{group_chat.invitation_url}?email_token={hash_sign(self.env, 'mail.invite_email', 'alfred@test.com')}",
+            "discuss.guest_accept_invitation",
+        )
+        self.assertIn(
+            self.env["mail.guest"].search([("email", "=", "alfred@test.com")]),
+            group_chat.channel_member_ids.guest_id,
+        )
