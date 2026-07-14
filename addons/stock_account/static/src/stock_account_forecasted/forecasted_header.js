@@ -1,4 +1,3 @@
-import { _t } from "@web/core/l10n/translation";
 import { patch } from "@web/core/utils/patch";
 
 import { ForecastedHeader as Parent } from "@stock/stock_forecasted/forecasted_header";
@@ -8,27 +7,34 @@ export class StockAccountForecastedHeader extends Parent {
 }
 
 patch(Parent.prototype, {
-    async _onClickValuation() {
-        const context = this._getActionContext();
-        return this.action.doAction({
-            name: _t('Stock Valuation'),
-            res_model: 'stock.move',
-            type: 'ir.actions.act_window',
-            view_mode: 'list,form',
-            views: [[false, 'list'], [false, 'form']],
-            target: 'current',
-            context: context,
-        });
+    _onClickValuation() {
+        return this.action.doAction(
+            "stock_account.stock_move_valuation_action",
+            this._getActionContext()
+        );
     },
 
     _getActionContext() {
-        const context = { ...this.context };
-        const templates = this.props.docs.product_templates_ids;
-        if (templates) {
-            context.search_default_product_tmpl_id = templates;
+        const productIds = this.props.docs.product_variants_ids;
+        const context = {
+            ...this.context,
+            search_default_incoming: 1,
+            search_default_remaining: 1,
+        };
+        const actionContext = { additionalContext: context };
+        if (!this.props.docs.multiple_product) {
+            context.search_default_product_id = productIds[0];
         } else {
-            context.search_default_product_id = this.props.docs.product_variants_ids;
+            const template = this.props.docs.product_templates[0];
+            actionContext.props = {
+                dynamicFilters: [
+                    {
+                        description: template.display_name,
+                        domain: [["product_id", "in", productIds]],
+                    },
+                ],
+            };
         }
-        return context;
-    }
+        return actionContext;
+    },
 });
