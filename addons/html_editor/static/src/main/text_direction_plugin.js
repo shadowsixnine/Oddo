@@ -2,11 +2,11 @@ import { _t } from "@web/core/l10n/translation";
 import { Plugin } from "../plugin";
 import { closestBlock } from "../utils/blocks";
 import { closestElement } from "../utils/dom_traversal";
-import { isContentEditable, isTextNode } from "@html_editor/utils/dom_info";
+import { isContentEditable, isDirectionSwitched } from "@html_editor/utils/dom_info";
 
 export class TextDirectionPlugin extends Plugin {
     static id = "textDirection";
-    static dependencies = ["selection", "history", "split", "format"];
+    static dependencies = ["selection", "history", "split"];
     resources = {
         user_commands: [
             {
@@ -33,21 +33,33 @@ export class TextDirectionPlugin extends Plugin {
     }
 
     switchDirection() {
-        const selection = this.dependencies.split.splitSelection();
-        const targetedTextNodes = [
-            selection.anchorNode,
-            ...this.dependencies.selection.getTargetedNodes(),
-        ].filter((n) => isTextNode(n) && isContentEditable(n) && n.nodeValue.trim().length);
+        const targetedNodes = this.dependencies.selection
+            .getTargetedNodes()
+            .filter(isContentEditable);
         const blocks = new Set(
+<<<<<<< 378f8b94df2073fe638b060d9214965b2ee15351
             targetedTextNodes.map(
                 (textNode) =>
                     closestElement(textNode, "ul,ol") ||
                     closestElement(textNode, "[data-embedded='toggleBlock']") ||
                     closestBlock(textNode)
             )
+||||||| a555d72fa1b450d3a93d07ac2f1ea254b009e6fa
+            targetedTextNodes.map(
+                (textNode) => closestElement(textNode, "ul,ol") || closestBlock(textNode)
+            )
+=======
+            targetedNodes.map((node) => closestElement(node, "ul,ol") || closestBlock(node))
+>>>>>>> 63faae4d321e7c3c562453aae98034747452d566
         );
 
-        const shouldApplyStyle = !this.dependencies.format.isSelectionFormat("switchDirection");
+        if (!blocks.size) {
+            return;
+        }
+
+        const shouldApplyStyle = ![...blocks].every((block) =>
+            isDirectionSwitched(block, this.editable)
+        );
 
         for (const block of blocks) {
             for (const node of block.querySelectorAll("ul,ol")) {
