@@ -35,6 +35,7 @@ showwarning = None
 def init_logger():
     global showwarning  # noqa: PLW0603
     if logging.getLogRecordFactory() is LogRecord:
+        tools.config.load_color_options()
         return
 
     logging.setLogRecordFactory(LogRecord)
@@ -96,6 +97,7 @@ def init_logger():
             conf['disable_existing_loggers'] = False
         logging.config.dictConfig(conf)
         if not conf.get('keep_odoo_default', False):
+            tools.config.load_color_options()
             return
 
     # Normal Handler on stderr
@@ -141,6 +143,8 @@ def init_logger():
         postgresqlHandler = PostgreSQLHandler(log_db)
         postgresqlHandler.setLevel(int(db_levels.get(tools.config['log_db_level'], tools.config['log_db_level'])))
         logging.getLogger().addHandler(postgresqlHandler)
+
+    tools.config.load_color_options()
 
     # Configure loggers levels
     pseudo_config = PSEUDOCONFIG_MAPPER.get(tools.config['log_level'], [])

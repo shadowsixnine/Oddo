@@ -615,7 +615,6 @@ class configmanager:
         opt = self._parse_config(args)
         if setup_logging is not False:
             netsvc.init_logger()
-            self.load_color_options()
             # warn after having done setup, so it has a chance to show up
             # (mostly once this warning is bumped to DeprecationWarning proper)
             if setup_logging is None:
