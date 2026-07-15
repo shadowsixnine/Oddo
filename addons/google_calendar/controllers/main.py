@@ -55,7 +55,7 @@ class GoogleCalendarController(CalendarController):
                 # continuing with event sync.
                 request.env.cr.commit()
                 _logger.info("User %s: Commited calendar changes, starting event synchronization", self.env.user.login)
-                need_refresh = request.env.user.sudo()._sync_google_calendar(GoogleCal)
+                need_refresh = request.env.user.sudo()._sync_google_events(GoogleCal)
             except HTTPError as e:
                 _logger.error("User %s: Google Calendar synchronization failed. %s", self.env.user, e)
                 return {"status": "sync_failed"}
