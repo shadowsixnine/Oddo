@@ -323,7 +323,8 @@ class CalendarEvent(models.Model):
     @api.depends('user_id')
     def _compute_calendar_id(self):
         for event in self:
-            event.calendar_id = event.user_id.primary_calendar
+            if not event.user_id.id in event.calendar_id.owners.ids:
+                event.calendar_id = event.user_id.primary_calendar
 
     @api.depends("attendee_ids")
     def _compute_should_show_status(self):
