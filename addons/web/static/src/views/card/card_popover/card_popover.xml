@@ -19,4 +19,20 @@
         </div>
     </t>
 
+    <t t-name="web.CardPopover">
+        <div t-custom-ref="root" t-att-class="this.rootClass">
+            <div class="p-1 cursor-pointer d-flex justify-content-center position-absolute top-0 end-0"
+                t-att-class="this.closeButtonClass"
+                t-on-click.stop="this.props.close">
+                <i class="oi oi-close"/>
+            </div>
+            <CardPopoverCard t-props="this.cardProps">
+                <t t-set-slot="defaultFooter">
+                    <t t-if="this.displayDefaultFooter"
+                        t-call="{{ this.constructor.defaultFooterButtonsTemplate }}"/>
+                </t>
+            </CardPopoverCard>
+        </div>
+    </t>
+
 </templates>

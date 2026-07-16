@@ -2,55 +2,28 @@ import { _t } from "@web/core/l10n/translation";
 import { is24HourFormat } from "@web/core/l10n/time";
 import { useService } from "@web/core/utils/hooks";
 import { CARD_ATTRIBUTE } from "@web/views/card/card_arch_parser";
-import { buildCardPopover, CardPopoverCard } from "@web/views/card/card_popover/card_popover";
+import { CardPopover } from "@web/views/card/card_popover/card_popover";
 import { parseXML } from "@web/core/utils/xml";
 import { getColor, getFormattedDateSpan } from "@web/views/calendar/utils";
 
-import { Component, onWillStart, useListener } from "@odoo/owl";
+import { useListener } from "@odoo/owl";
 
-export class CalendarCommonPopover extends Component {
-    static template = "web.CalendarCommonPopover";
+export class CalendarCommonPopover extends CardPopover {
     static defaultFooterButtonsTemplate = "web.CalendarCommonPopover.DefaultFooterButtons";
-    static components = { CardPopoverCard };
-    static props = [
-        "close",
-        "model",
-        "record",
-        "context?",
-        "reloadOnClose?",
-        "openRecord?",
-        "deleteRecord?",
-    ];
+    static props = [...CardPopover.props, "record", "deleteRecord?"];
     static defaultProps = {
-        context: {},
-        reloadOnClose: () => {},
-        openRecord: () => {},
+        ...CardPopover.defaultProps,
         deleteRecord: () => {},
     };
 
     setup() {
-        this.viewService = useService("view");
+        super.setup();
 
         this.time = null;
         this.timeDuration = null;
         this.date = null;
         this.dateDuration = null;
         this.uiService = useService("ui");
-
-        onWillStart(async () => {
-            const { meta } = this.props.model;
-            const { xmlDoc, fields, displayDefaultFooter } = await buildCardPopover({
-                popover: meta.popover,
-                fields: meta.fields,
-                resModel: this.props.model.resModel,
-                context: this.props.context,
-                viewService: this.viewService,
-                getDefaultBody: () => this.getDefaultPopoverBody(),
-            });
-            this.cardXmlDoc = xmlDoc;
-            this.cardFields = fields;
-            this.displayDefaultFooter = displayDefaultFooter;
-        });
 
         useListener(
             window,
@@ -64,6 +37,30 @@ export class CalendarCommonPopover extends Component {
         );
 
         this.computeDateTimeAndDuration();
+    }
+
+    get resId() {
+        return this.props.record.id;
+    }
+
+    get popover() {
+        return this.props.model.meta.popover;
+    }
+
+    get fields() {
+        return this.props.model.meta.fields;
+    }
+
+    get resModel() {
+        return this.props.model.resModel;
+    }
+
+    get readonly() {
+        return !this.isEventEditable;
+    }
+
+    get closeButtonClass() {
+        return "o_cw_popover_close";
     }
 
     get title() {
@@ -84,7 +81,9 @@ export class CalendarCommonPopover extends Component {
 
     get rootClass() {
         const color = getColor(this.props.record.colorIndex);
-        return `o_calendar_color_${typeof color === "number" ? color : 0}`;
+        return `o_cw_popover position-relative d-flex flex-column overflow-hidden o_calendar_color_${
+            typeof color === "number" ? color : 0
+        }`;
     }
 
     computeDateTimeAndDuration() {
@@ -185,22 +184,9 @@ export class CalendarCommonPopover extends Component {
     }
 
     get cardProps() {
-        const { resModel } = this.props.model;
         return {
-            card: this.cardXmlDoc,
-            context: this.props.context,
-            fields: this.cardFields,
-            resModel,
-            resId: this.props.record.id,
-            readonly: !this.isEventEditable,
+            ...super.cardProps,
             className: "d-flex flex-column",
-            afterButtonClicked: () => {
-                this.props.reloadOnClose();
-                this.props.close();
-            },
-            hooks: {
-                onRecordSaved: this.props.reloadOnClose,
-            },
         };
     }
 

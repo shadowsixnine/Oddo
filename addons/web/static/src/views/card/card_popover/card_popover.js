@@ -1,9 +1,12 @@
 import { exprToBoolean } from "@web/core/utils/strings";
 import { createElement, parseXML } from "@web/core/utils/xml";
+import { useService } from "@web/core/utils/hooks";
 import { Card } from "@web/views/card/card";
 import { CARD_ATTRIBUTE } from "@web/views/card/card_arch_parser";
 import { CardRenderer } from "@web/views/card/card_renderer";
 import { useViewButtons } from "@web/views/view_button/view_button_hook";
+
+import { Component, onWillStart } from "@odoo/owl";
 
 export const BODY_ATTRIBUTE = "popover-body";
 export const FOOTER_ATTRIBUTE = "popover-footer";
@@ -16,7 +19,7 @@ export class CardPopoverRenderer extends CardRenderer {
     static HEADER_ATTRIBUTE = HEADER_ATTRIBUTE;
 }
 
-export class CardPopoverCard extends Card {
+class CardPopoverCard extends Card {
     static components = { ...Card.components, CardRenderer: CardPopoverRenderer };
     static props = [...Card.props, "afterButtonClicked"];
 
@@ -35,7 +38,98 @@ export class CardPopoverCard extends Card {
     }
 }
 
-export function getDefaultPopoverHeader() {
+/**
+ * Base component for the popovers used by views (calendar, gantt, map, ...)
+ * to display a record as a "card" in a popover. Concrete popovers extend
+ * this component and implement/override its `popover`, `fields`, `resModel`,
+ * `readonly` and `getDefaultPopoverBody` members according to the shape of
+ * their own view model.
+ */
+export class CardPopover extends Component {
+    static template = "web.CardPopover";
+    static components = { CardPopoverCard };
+    static props = ["model", "close", "context?", "reloadOnClose?", "openRecord?"];
+    static defaultProps = {
+        context: {},
+        reloadOnClose: () => {},
+        openRecord: () => {},
+    };
+
+    setup() {
+        this.viewService = useService("view");
+
+        onWillStart(async () => {
+            const { xmlDoc, fields, displayDefaultFooter } = await buildCardPopover({
+                popover: this.popover,
+                fields: this.fields,
+                resModel: this.resModel,
+                context: this.props.context,
+                viewService: this.viewService,
+                getDefaultBody: () => this.getDefaultPopoverBody(),
+                getDefaultHeader: () => this.getDefaultPopoverHeader(),
+            });
+            this.cardXmlDoc = xmlDoc;
+            this.cardFields = fields;
+            this.displayDefaultFooter = displayDefaultFooter;
+        });
+    }
+
+    get resId() {
+        return this.props.resId;
+    }
+
+    get closeButtonClass() {
+        return "";
+    }
+
+    get rootClass() {
+        throw new Error("rootClass() must be implemented");
+    }
+
+    get popover() {
+        throw new Error("popover() must be implemented");
+    }
+
+    get fields() {
+        throw new Error("fields() must be implemented");
+    }
+
+    get resModel() {
+        throw new Error("resModel() must be implemented");
+    }
+
+    get readonly() {
+        throw new Error("readonly() must be implemented");
+    }
+
+    getDefaultPopoverBody() {
+        throw new Error("getDefaultPopoverBody() must be implemented");
+    }
+
+    getDefaultPopoverHeader() {
+        return defaultPopoverHeader();
+    }
+
+    get cardProps() {
+        return {
+            card: this.cardXmlDoc,
+            context: this.props.context,
+            fields: this.cardFields,
+            resModel: this.resModel,
+            resId: this.resId,
+            readonly: this.readonly,
+            afterButtonClicked: () => {
+                this.props.reloadOnClose();
+                this.props.close();
+            },
+            hooks: {
+                onRecordSaved: this.props.reloadOnClose,
+            },
+        };
+    }
+}
+
+function defaultPopoverHeader() {
     return parseXML(`<t t-name="${HEADER_ATTRIBUTE}"><field name="display_name"/></t>`);
 }
 
@@ -62,7 +156,7 @@ export async function buildCardPopover({
     context,
     viewService,
     getDefaultBody,
-    getDefaultHeader = getDefaultPopoverHeader,
+    getDefaultHeader = defaultPopoverHeader,
 }) {
     const templates = { ...popover.templates };
     let allFields = fields;

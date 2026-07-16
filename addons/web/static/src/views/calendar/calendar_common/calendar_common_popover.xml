@@ -1,21 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
-    <t t-name="web.CalendarCommonPopover">
-        <div class="o_cw_popover position-relative d-flex flex-column overflow-hidden" t-att-class="this.rootClass">
-            <div class="o_cw_popover_close p-1 cursor-pointer d-flex justify-content-center position-absolute top-0 end-0"
-                t-on-click.stop="this.props.close">
-                <i class="oi oi-close"></i>
-            </div>
-            <CardPopoverCard t-props="this.cardProps">
-                <t t-set-slot="defaultFooter">
-                    <t t-if="this.displayDefaultFooter"
-                        t-call="{{ this.constructor.defaultFooterButtonsTemplate }}"/>
-                </t>
-            </CardPopoverCard>
-        </div>
-    </t>
-
     <t t-name="web.CalendarCommonPopover.DefaultFooterButtons">
         <t t-if="this.isEventEditable or this.isEventViewable">
             <a href="#" class="btn btn-primary o_cw_popover_edit" t-on-click="this.onEditEvent">
