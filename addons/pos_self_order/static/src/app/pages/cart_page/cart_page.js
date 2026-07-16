@@ -335,6 +335,13 @@ export class CartPage extends Component {
             return;
         }
 
+        this.selfOrder.rpcLoading = true;
+        const canProceed = await this.selfOrder.canProceedToPay();
+        this.selfOrder.rpcLoading = false;
+        if (!canProceed) {
+            return;
+        }
+
         const skipSuggestion = this.state.skipComboSuggestion;
         this.state.skipComboSuggestion = false;
 

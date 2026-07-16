@@ -1,6 +1,11 @@
 import { test, expect } from "@odoo/hoot";
 import { queryFirst, animationFrame } from "@odoo/hoot-dom";
-import { mountWithCleanup, patchWithCleanup } from "@web/../tests/web_test_helpers";
+import {
+    mountWithCleanup,
+    patchWithCleanup,
+    onRpc,
+    MockServer,
+} from "@web/../tests/web_test_helpers";
 import { CartPage } from "@pos_self_order/app/pages/cart_page/cart_page";
 import { setupSelfPosEnv, getFilledSelfOrder, addComboProduct } from "../utils";
 import { definePosSelfModels } from "../data/generate_model_definitions";
@@ -43,6 +48,34 @@ test("pay", async () => {
     expect(order.id).toBeOfType("number");
     expect(order.lines).toHaveLength(2);
     expect(order.lines[0].id).toBeOfType("number");
+
+    // canProceedToPay returning false should block confirmOrder from ever running.
+    patchWithCleanup(store, {
+        async canProceedToPay() {
+            return false;
+        },
+        async confirmOrder() {
+            expect.step("confirmOrder");
+        },
+    });
+    await comp.pay();
+    expect.verifySteps([]);
+    expect(store.rpcLoading).toBe(false);
+});
+
+test("pay sets the note after canProceedToPay's refresh, so it isn't wiped by it", async () => {
+    const store = await setupSelfPosEnv();
+    const order = await getFilledSelfOrder(store);
+    await store.sendDraftOrderToServer();
+    onRpc("/pos-self-order/get-user-data/", () =>
+        MockServer.env["pos.order"].read_pos_data([order.id], {}, store.config.id)
+    );
+    const comp = await mountWithCleanup(CartPage, {});
+    comp.state.orderNoteValue = "no onions please";
+
+    await comp.pay();
+
+    expect(order.general_customer_note).toBe("no onions please");
 });
 
 test("canChangeQuantity", async () => {

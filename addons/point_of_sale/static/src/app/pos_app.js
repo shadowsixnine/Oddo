@@ -57,11 +57,12 @@ export class Chrome extends Component {
         });
     }
 
-    sendOrderToCustomerDisplay({ selectedOrder }, routerState) {
+    sendOrderToCustomerDisplay(pos, routerState) {
+        const { selectedOrder, customerDisplayQrData: qrData } = pos;
         if (routerState.current === "SaverScreen" || routerState.current === "LoginScreen") {
             this.adapter.displayScreenSaver();
         } else if (selectedOrder) {
-            this.adapter.formatOrderData(selectedOrder);
+            this.adapter.formatOrderData(selectedOrder, qrData);
         }
         this.adapter.setExtraData(this.getCustomerDisplayExtraData(...arguments));
         this.dispatchDebounced();

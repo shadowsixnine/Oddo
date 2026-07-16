@@ -6,7 +6,8 @@
                 iconClasses="'fa fa-link'"
                 btnText.translate="Quotation / Order"
                 btnClasses="'btn-secondary '"
-                onClick="() =>   this.onClickQuotation()">
+                onClick="() =>   this.onClickQuotation()"
+                disabled="this.currentOrder?.isSelfOrder">
             </t>
         </xpath>
     </t>

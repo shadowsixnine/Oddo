@@ -770,4 +770,15 @@ describe("pos_store.js", () => {
         await store.setTip(numberBuffer.getFloat());
         expect(order.tip_amount).toBe(2.5);
     });
+
+    test("updateCustomerDisplayQrData", async () => {
+        const store = await setupPosEnv();
+        const qrCode = "https://example.com/qr-code";
+
+        store.updateCustomerDisplayQrData(qrCode, { amount: 10 });
+        expect(store.customerDisplayQrData).toEqual({ qrCode, amount: 10 });
+
+        store.updateCustomerDisplayQrData(null);
+        expect(store.customerDisplayQrData).toBe(null);
+    });
 });
