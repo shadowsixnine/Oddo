@@ -9,6 +9,7 @@
                         <NewButton
                             onNewTimeOffRequest="() => this.newTimeOffRequest()"
                             onNewAllocationRequest="() => this.newAllocationRequest()"
+                            showAllocationOption="!this.props.context.management_calendar"
                         />
                     </div>
                 </span>
