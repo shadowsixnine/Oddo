@@ -10,16 +10,9 @@ class TestUi(HttpCase):
         if self.env["ir.module.module"]._get("payment_custom").state != "installed":
             self.skipTest("Transfer provider is not installed")
 
-        self.bank_account = self.env["res.partner.bank"].create({
-            "account_number": "BANK123456789",
-            "partner_id": self.env.company.partner_id.id,
-        })
         transfer_provider = self.env.ref("payment.payment_provider_transfer")
-        transfer_provider.write({
-            "is_live": True,
-            "is_published": True,
-            "bank_account_id": self.bank_account.id,
-        })
+        transfer_provider.is_published = True
+
         if "enforce_cities" in self.env["res.country"]._fields:
             self.env.company.country_id.enforce_cities = False
 

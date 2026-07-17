@@ -30,7 +30,6 @@ class TestUi(HttpCaseWithUserDemo, TestWebsiteEventSaleCommon):
         cls.env.ref('payment.payment_provider_transfer').write({
             'is_live': True,
             'is_published': True,
-            'bank_account_id': cls.bank_account.id,
         })
 
         cls.env['event.event.ticket'].create({

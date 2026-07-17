@@ -46,30 +46,13 @@ class PaymentProvider(models.Model):
 
     # === BUSINESS METHODS === #
 
-    def _get_custom_provider_bank_details(self):
-        """Return bank details configured on the provider.
-
-        :return: A dictionary containing the beneficiary name and bank account number.
-        :rtype: dict
-        """
-        if bank_account := self._get_custom_bank_account():
-            return {
-                "beneficiary": bank_account.holder_name,
-                "bank_account": bank_account.display_name,
-            }
-        return {}
-
     def _get_custom_bank_account(self):
-        """Return the bank account configured on the custom provider.
+        """Return the bank account to display in the pending payment instructions template.
 
         :return: The bank account of the provider.
-        :rtype: record of `res.partner.bank`
+        :rtype: res.partner.bank
         """
         return self.env["res.partner.bank"]
-
-    def _get_custom_qr_bank_account(self):
-        """Return the bank account used to generate QR codes for custom providers."""
-        return self._get_custom_bank_account() or self.company_id.partner_id.bank_ids[:1]
 
     # === SETUP METHODS === #
 

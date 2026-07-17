@@ -1,6 +1,9 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+from markupsafe import Markup
+
 from odoo import models
+from odoo.tools import is_html_empty
 
 from odoo.addons.payment.logging import get_payment_logger
 from odoo.addons.payment_custom import const
@@ -70,6 +73,17 @@ class PaymentTransaction(models.Model):
             )
         return message
 
+    def _get_status_message(self, **kwargs):
+        """Override of `payment` to add a custom message to `payment_custom` if message is empty."""
+        status_message = super()._get_status_message(**kwargs)
+        if (
+            self.provider_id.sudo().code == "custom"
+            and self.state == "pending"
+            and is_html_empty(status_message)
+        ):
+            return Markup("<h4>%s</h4>") % self.env._("Finalize your payment")
+        return status_message
+
     def _requires_payment_instructions(self):
         """Override of `payment` to include wire transfer transactions."""
         self.ensure_one()
@@ -94,3 +108,16 @@ class PaymentTransaction(models.Model):
         elif hasattr(self, "sale_order_ids") and self.sale_order_ids:
             communication = self.sale_order_ids[0].reference
         return communication or self.reference
+
+    def _get_custom_qr_code(self):
+        """Return the QR code to scan to pay the custom provider's bank account, if any.
+
+        :return: The base64 QR code.
+        :rtype: str
+        """
+        self.ensure_one()
+        provider_sudo = self.provider_id.sudo()
+        if provider_sudo.qr_code and (bank_account := provider_sudo._get_custom_bank_account()):
+            return bank_account.build_qr_code_base64(
+                self.amount, self._get_communication(), None, self.currency_id, self.partner_id
+            )

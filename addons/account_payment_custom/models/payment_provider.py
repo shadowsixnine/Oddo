@@ -19,7 +19,9 @@ class PaymentProvider(models.Model):
         copy=False,
         check_company=True,
     )
-    company_partner_id = fields.Many2one(comodel_name="res.partner", related="company_id.partner_id")
+    company_partner_id = fields.Many2one(
+        comodel_name="res.partner", related="company_id.partner_id"
+    )
 
     # === COMPUTE METHODS === #
 
