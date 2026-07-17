@@ -35,4 +35,13 @@
         </div>
     </t>
 
+    <t t-name="web.CardPopover.DefaultFooterButtons">
+        <button class="btn btn-sm btn-primary o_open_record_btn" t-on-click="(ev) => this.onFooterBtnClicked(() => this.props.openRecord(ev))">
+            <t t-out="this.openRecordButtonLabel"/>
+        </button>
+        <a t-if="this.props.url" class="btn btn-primary" role="button" t-att-href="this.props.url" target="_blank">
+            Navigate to
+        </a>
+    </t>
+
 </templates>

@@ -1,11 +1,34 @@
 import { describe, expect, test } from "@odoo/hoot";
 
 import { parseXML } from "@web/core/utils/xml";
-import { buildCardPopover } from "@web/views/card/card_popover/card_popover";
+import { CardPopover } from "@web/views/card/card_popover/card_popover";
 import { parsePopoverNode } from "@web/views/card/card_popover/card_popover_arch_parser";
 
-function getDefaultBody() {
+function getDefaultPopoverBody() {
     return parseXML(`<t t-name="card"><span class="default-body"/></t>`);
+}
+
+/**
+ * `buildCardPopover` is a method of `CardPopover`, reading its inputs from
+ * `this.props`/`this.viewService`/`this.getDefaultPopover*`. Call it on a
+ * minimal fake instance instead of mounting a full component.
+ */
+function buildCardPopover({
+    popover,
+    fields = {},
+    resModel = "partner",
+    context,
+    viewService,
+    getDefaultPopoverHeader,
+} = {}) {
+    const fakeCardPopover = {
+        props: { popover, fields, resModel, context },
+        viewService,
+        getDefaultPopoverBody,
+        getDefaultPopoverHeader:
+            getDefaultPopoverHeader || CardPopover.prototype.getDefaultPopoverHeader,
+    };
+    return CardPopover.prototype.buildCardPopover.call(fakeCardPopover);
 }
 
 describe("parsePopoverNode", () => {
@@ -42,12 +65,7 @@ describe("buildCardPopover", () => {
             },
         };
 
-        const { xmlDoc, displayDefaultFooter } = await buildCardPopover({
-            popover,
-            fields: {},
-            resModel: "partner",
-            getDefaultBody,
-        });
+        const { xmlDoc, displayDefaultFooter } = await buildCardPopover({ popover });
 
         const cardTemplate = xmlDoc.querySelector('[t-name="card"]');
         expect(cardTemplate).not.toBe(null);
@@ -82,10 +100,8 @@ describe("buildCardPopover", () => {
         const { xmlDoc, fields } = await buildCardPopover({
             popover,
             fields: { foo: { type: "char" } },
-            resModel: "partner",
             context: { lang: "en_US" },
             viewService,
-            getDefaultBody,
         });
 
         expect(fields).toEqual({ foo: { type: "char" }, bar: { type: "char" } });
@@ -100,12 +116,7 @@ describe("buildCardPopover", () => {
     test("synthesizes a default body and header when nothing is provided", async () => {
         const popover = { cardId: false, fields: [], templates: {} };
 
-        const { xmlDoc } = await buildCardPopover({
-            popover,
-            fields: {},
-            resModel: "partner",
-            getDefaultBody,
-        });
+        const { xmlDoc } = await buildCardPopover({ popover });
 
         expect(xmlDoc.querySelector('[t-name="card"] .default-body')).not.toBe(null);
         expect(xmlDoc.querySelector('[t-name="popover-header"] field')).toHaveAttribute(
@@ -114,15 +125,12 @@ describe("buildCardPopover", () => {
         );
     });
 
-    test("a custom getDefaultHeader can suppress the default header", async () => {
+    test("a custom getDefaultPopoverHeader can suppress the default header", async () => {
         const popover = { cardId: false, fields: [], templates: {} };
 
         const { xmlDoc } = await buildCardPopover({
             popover,
-            fields: {},
-            resModel: "partner",
-            getDefaultBody,
-            getDefaultHeader: () => null,
+            getDefaultPopoverHeader: () => null,
         });
 
         expect(xmlDoc.querySelector('[t-name="popover-header"]')).toBe(null);
@@ -137,12 +145,7 @@ describe("buildCardPopover", () => {
             },
         };
 
-        const { displayDefaultFooter } = await buildCardPopover({
-            popover,
-            fields: {},
-            resModel: "partner",
-            getDefaultBody,
-        });
+        const { displayDefaultFooter } = await buildCardPopover({ popover });
 
         expect(displayDefaultFooter).toBe(false);
     });
@@ -152,18 +155,11 @@ describe("buildCardPopover", () => {
             cardId: false,
             fields: [],
             templates: {
-                "popover-footer": parseXML(
-                    `<t t-name="popover-footer" replace="0"><button/></t>`
-                ),
+                "popover-footer": parseXML(`<t t-name="popover-footer" replace="0"><button/></t>`),
             },
         };
 
-        const { displayDefaultFooter } = await buildCardPopover({
-            popover,
-            fields: {},
-            resModel: "partner",
-            getDefaultBody,
-        });
+        const { displayDefaultFooter } = await buildCardPopover({ popover });
 
         expect(displayDefaultFooter).toBe(true);
     });

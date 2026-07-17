@@ -1,3 +1,4 @@
+import { _t } from "@web/core/l10n/translation";
 import { exprToBoolean } from "@web/core/utils/strings";
 import { createElement, parseXML } from "@web/core/utils/xml";
 import { useService } from "@web/core/utils/hooks";
@@ -49,6 +50,7 @@ class CardPopoverCard extends Card {
  */
 export class CardPopover extends Component {
     static template = "web.CardPopover";
+    static defaultFooterButtonsTemplate = "web.CardPopover.DefaultFooterButtons";
     static components = { CardPopoverCard };
     static props = [
         "close",
@@ -62,6 +64,7 @@ export class CardPopover extends Component {
         "closeButtonClass?",
         "reloadOnClose?",
         "openRecord?",
+        "url?",
     ];
     static defaultProps = {
         context: {},
@@ -74,15 +77,7 @@ export class CardPopover extends Component {
         this.viewService = useService("view");
 
         onWillStart(async () => {
-            const { xmlDoc, fields, displayDefaultFooter } = await buildCardPopover({
-                popover: this.props.popover,
-                fields: this.props.fields,
-                resModel: this.props.resModel,
-                context: this.props.context,
-                viewService: this.viewService,
-                getDefaultBody: () => this.getDefaultPopoverBody(),
-                getDefaultHeader: () => this.getDefaultPopoverHeader(),
-            });
+            const { xmlDoc, fields, displayDefaultFooter } = await this.buildCardPopover();
             this.cardXmlDoc = xmlDoc;
             this.cardFields = fields;
             this.displayDefaultFooter = displayDefaultFooter;
@@ -95,6 +90,15 @@ export class CardPopover extends Component {
 
     getDefaultPopoverHeader() {
         return defaultPopoverHeader();
+    }
+
+    get openRecordButtonLabel() {
+        return this.props.readonly ? _t("View") : _t("Edit");
+    }
+
+    async onFooterBtnClicked(callback) {
+        await callback();
+        this.props.close();
     }
 
     get cardProps() {
@@ -114,99 +118,85 @@ export class CardPopover extends Component {
             },
         };
     }
+
+    /**
+     * Builds the "card" view arch used to render the CardPopoverCard,
+     * merging the templates/fields declared inline in the `popover` prop
+     * with those of an optional `card_id` view, and falling back on
+     * `getDefaultPopoverBody`/`getDefaultPopoverHeader` when nothing was
+     * provided.
+     *
+     * @returns {Promise<{xmlDoc: Element, fields: Object, displayDefaultFooter: boolean}>}
+     */
+    async buildCardPopover() {
+        const { popover, fields, resModel, context } = this.props;
+        const templates = { ...popover.templates };
+        let allFields = fields;
+        const fieldNames = new Set(popover.fields);
+
+        const cardId = popover.cardId;
+        if (cardId && !(BODY_ATTRIBUTE in templates)) {
+            const { fields: cardFields, views } = await this.viewService.loadViews({
+                resModel,
+                views: [[cardId, "card"]],
+                context,
+            });
+            allFields = { ...allFields, ...cardFields };
+            const fetchedDoc = parseXML(views.card.arch);
+            for (const child of fetchedDoc.children) {
+                if (child.tagName === "templates") {
+                    for (const templateChild of child.children) {
+                        const tName = templateChild.getAttribute("t-name");
+                        if (tName && !(tName in templates)) {
+                            templates[tName] = templateChild;
+                        }
+                    }
+                } else if (child.tagName === "field") {
+                    fieldNames.add(child.getAttribute("name"));
+                }
+            }
+        }
+
+        if (BODY_ATTRIBUTE in templates) {
+            // the Card component expects the main template to be named "card"
+            const bodyTemplate = templates[BODY_ATTRIBUTE];
+            bodyTemplate.setAttribute("t-name", CARD_ATTRIBUTE);
+            templates[CARD_ATTRIBUTE] = bodyTemplate;
+            delete templates[BODY_ATTRIBUTE];
+        }
+
+        // generate default templates if not provided
+        if (!templates[CARD_ATTRIBUTE]) {
+            templates[CARD_ATTRIBUTE] = this.getDefaultPopoverBody();
+            if (!templates[HEADER_ATTRIBUTE]) {
+                const header = this.getDefaultPopoverHeader();
+                if (header) {
+                    templates[HEADER_ATTRIBUTE] = header;
+                }
+            }
+        }
+
+        // default footer
+        const footer = templates[FOOTER_ATTRIBUTE];
+        const displayDefaultFooter =
+            !footer || // display default if no footer provided
+            // or if attribute replace="0" has been set on the footer template
+            (footer.hasAttribute("replace") && !exprToBoolean(footer.getAttribute("replace")));
+
+        // generate a "card" view arch
+        const cardXmlDoc = createElement("card");
+        const templatesNode = createElement("templates");
+        for (const fieldName of fieldNames) {
+            templatesNode.appendChild(createElement("field", { name: fieldName }));
+        }
+        for (const template in templates) {
+            templatesNode.appendChild(templates[template]);
+        }
+        cardXmlDoc.appendChild(templatesNode);
+        return { xmlDoc: cardXmlDoc, fields: allFields, displayDefaultFooter };
+    }
 }
 
 function defaultPopoverHeader() {
     return parseXML(`<t t-name="${HEADER_ATTRIBUTE}"><field name="display_name"/></t>`);
-}
-
-/**
- * Builds the "card" view arch used to render a CardPopoverCard, merging the
- * templates/fields declared inline in a `<popover>` arch node with those of
- * an optional `card_id` view, and falling back on view-specific default
- * header/body templates when nothing was provided.
- *
- * @param {Object} params
- * @param {{cardId: number|false, fields: string[], templates: Record<string, Element>}} params.popover
- * @param {Object} params.fields
- * @param {string} params.resModel
- * @param {Object} [params.context]
- * @param {Object} params.viewService
- * @param {() => Element} params.getDefaultBody
- * @param {() => Element|void} [params.getDefaultHeader]
- * @returns {Promise<{xmlDoc: Element, fields: Object, displayDefaultFooter: boolean}>}
- */
-export async function buildCardPopover({
-    popover,
-    fields,
-    resModel,
-    context,
-    viewService,
-    getDefaultBody,
-    getDefaultHeader = defaultPopoverHeader,
-}) {
-    const templates = { ...popover.templates };
-    let allFields = fields;
-    const fieldNames = new Set(popover.fields);
-
-    const cardId = popover.cardId;
-    if (cardId && !(BODY_ATTRIBUTE in templates)) {
-        const { fields: cardFields, views } = await viewService.loadViews({
-            resModel,
-            views: [[cardId, "card"]],
-            context,
-        });
-        allFields = { ...allFields, ...cardFields };
-        const fetchedDoc = parseXML(views.card.arch);
-        for (const child of fetchedDoc.children) {
-            if (child.tagName === "templates") {
-                for (const templateChild of child.children) {
-                    const tName = templateChild.getAttribute("t-name");
-                    if (tName && !(tName in templates)) {
-                        templates[tName] = templateChild;
-                    }
-                }
-            } else if (child.tagName === "field") {
-                fieldNames.add(child.getAttribute("name"));
-            }
-        }
-    }
-
-    if (BODY_ATTRIBUTE in templates) {
-        // the Card component expects the main template to be named "card"
-        const bodyTemplate = templates[BODY_ATTRIBUTE];
-        bodyTemplate.setAttribute("t-name", CARD_ATTRIBUTE);
-        templates[CARD_ATTRIBUTE] = bodyTemplate;
-        delete templates[BODY_ATTRIBUTE];
-    }
-
-    // generate default templates if not provided
-    if (!templates[CARD_ATTRIBUTE]) {
-        templates[CARD_ATTRIBUTE] = getDefaultBody();
-        if (!templates[HEADER_ATTRIBUTE]) {
-            const header = getDefaultHeader();
-            if (header) {
-                templates[HEADER_ATTRIBUTE] = header;
-            }
-        }
-    }
-
-    // default footer
-    const footer = templates[FOOTER_ATTRIBUTE];
-    const displayDefaultFooter =
-        !footer || // display default if no footer provided
-        // or if attribute replace="0" has been set on the footer template
-        (footer.hasAttribute("replace") && !exprToBoolean(footer.getAttribute("replace")));
-
-    // generate a "card" view arch
-    const cardXmlDoc = createElement("card");
-    const templatesNode = createElement("templates");
-    for (const fieldName of fieldNames) {
-        templatesNode.appendChild(createElement("field", { name: fieldName }));
-    }
-    for (const template in templates) {
-        templatesNode.appendChild(templates[template]);
-    }
-    cardXmlDoc.appendChild(templatesNode);
-    return { xmlDoc: cardXmlDoc, fields: allFields, displayDefaultFooter };
 }
