@@ -35,7 +35,7 @@
                         <i class="fa fa-times"/>
                     </button>
                 </header>
-                <div class="flex-grow-1 overflow-auto">
+                <div class="o_catalog_search_panel_content flex-grow-1 overflow-auto">
                     <t t-call="web.SearchPanelContent"/>
                 </div>
                 <footer

@@ -1,7 +1,6 @@
 /** @odoo-module **/
 
 import { patch } from "@web/core/utils/patch";
-import { useService } from "@web/core/utils/hooks";
 import { DiscountMenuField } from "@sale/js/discount_menu_field";
 
 patch(DiscountMenuField.prototype, {

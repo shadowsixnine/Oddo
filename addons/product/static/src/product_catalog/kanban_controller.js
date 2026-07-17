@@ -11,7 +11,7 @@ export class ProductCatalogKanbanController extends KanbanController {
         useSubEnv({
             config: {
                 ...this.env.config,
-                SearchPanel: ProductCatalogSearchPanel,
+               SearchPanel: this.env.config.SearchPanel || ProductCatalogSearchPanel,
             },
         });
         this.orm = useService("orm");
