@@ -30,13 +30,15 @@ class CalendarCalendar(models.Model):
         return defaults
 
     calendar_user = fields.Many2one('calendar.calendar.user', compute='_compute_calendar_user')
+    calendar_users = fields.One2many('calendar.calendar.user', inverse_name='calendar_id', string='Users')
     color = fields.Integer(string='Color', compute='_compute_color', inverse='_inverse_color')
     event_ids = fields.One2many('calendar.event', 'calendar_id', "Events")
-    recurrence_ids = fields.One2many('calendar.recurrence', 'calendar_id', "Recurrences")
     is_primary = fields.Boolean('Primary Calendar', compute="_compute_is_primary")
     name = fields.Char('Name', compute='_compute_name', inverse='_inverse_name', search='_search_name')
-    calendar_users = fields.One2many('calendar.calendar.user', inverse_name='calendar_id', string='Users')
     owners = fields.Many2many('res.users', compute='_compute_owners')
+    recurrence_ids = fields.One2many('calendar.recurrence', 'calendar_id', "Recurrences")
+    shared_with_users = fields.Many2many('res.users', string="Shared with", compute='_compute_shared_with_users',
+        inverse='_inverse_shared_with_users', domain="[('id', 'not in', owners)]")
     """
     Access roles based on those of Google Calendar
                 owner - has full access to the calendar, can read/write/delete events and change the calendar settings
@@ -83,6 +85,32 @@ class CalendarCalendar(models.Model):
         calendar_user_map = {uc.calendar_id.id: uc for uc in user_calendars}
         for calendar in self:
             calendar.calendar_user = calendar_user_map.get(calendar.id, False)
+
+    @api.depends('calendar_users.user_id', 'calendar_users.access_role')
+    def _compute_shared_with_users(self):
+        for calendar in self:
+            # Do not include the owner(s) in this list, as we do not want the user to be able to remove themselves.
+            # Doing so could lead to accidental cascade deletion of the calendar
+            calendar.shared_with_users = calendar.calendar_users.filtered(lambda cu: cu.access_role != 'owner').user_id
+
+    def _inverse_shared_with_users(self):
+        for calendar in self:
+            non_owner_calendar_users = calendar.calendar_users.filtered(lambda cu: cu.access_role != 'owner')
+            current_users = non_owner_calendar_users.user_id
+            new_users = calendar.shared_with_users
+            users_to_remove = current_users - new_users
+            users_to_add = new_users - current_users
+
+            if users_to_remove:
+                non_owner_calendar_users.filtered(lambda cu: cu.user_id in users_to_remove).unlink()
+
+            for user in users_to_add:
+                self.env['calendar.calendar.user'].create({
+                    'access_role': 'writer',
+                    'calendar_id': calendar.id,
+                    'label': calendar.name,
+                    'user_id': user.id,
+                })
 
     @api.depends_context('uid')
     @api.depends('calendar_users.label')

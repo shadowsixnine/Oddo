@@ -1,19 +1,20 @@
 <?xml version="1.0"?>
 <odoo>
     <record id="calendar_calendar_view_form_dialog" model="ir.ui.view">
-    <field name="name">calendar.calendar.view.form.dialog</field>
-    <field name="model">calendar.calendar</field>
-    <field name="arch" type="xml">
-        <form>
-            <div role="alert" class="alert alert-info" invisible="user_has_write_access">This calendar is readonly</div>
-            <group>
-                <field name="name" placeholder="Calendar name"/>
-                <field name="calendar_default_privacy" readonly="not user_has_write_access" string="Default visibility"/>
-                <field name="color" widget="color_picker"/>
-            </group>
-        </form>
-    </field>
-</record>
+        <field name="name">calendar.calendar.view.form.dialog</field>
+        <field name="model">calendar.calendar</field>
+        <field name="arch" type="xml">
+            <form>
+                <div role="alert" class="alert alert-info" invisible="user_has_write_access">This calendar is readonly</div>
+                <group>
+                    <field name="name" placeholder="Calendar name"/>
+                    <field name="calendar_default_privacy" readonly="not user_has_write_access" string="Default visibility"/>
+                    <field name="color" widget="color_picker"/>
+                    <field name="shared_with_users" widget="many2many_avatar_user" invisible="user_access_role != 'owner'"/>
+                </group>
+            </form>
+        </field>
+    </record>
 
     <record id="view_calendar_calendar_list" model="ir.ui.view">
         <field name="name">calendar.calendar.list</field>
