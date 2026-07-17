@@ -1338,3 +1338,63 @@ registry.category("web_tour.tours").add("test_customer_search_prefilled_on_creat
             PartnerList.selectFormDiscard(),
         ].flat(),
 });
+<<<<<<< d88a1b0eee4f2b6010ed9d9a34a2854f2a92e9ff
+||||||| 1e6007ab9cbc3e602cd6b7431fb218aef785e051
+
+registry.category("web_tour.tours").add("test_default_fiscal_position_allowed", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickPartnerButton(),
+            ProductScreen.clickCustomer("Partner Test 1"),
+            ProductScreen.checkFiscalPosition("Allowed"),
+            ProductScreen.clickControlButtonMore(),
+            Chrome.endTour(),
+        ].flat(),
+});
+=======
+
+registry.category("web_tour.tours").add("test_default_fiscal_position_allowed", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickPartnerButton(),
+            ProductScreen.clickCustomer("Partner Test 1"),
+            ProductScreen.checkFiscalPosition("Allowed"),
+            ProductScreen.clickControlButtonMore(),
+            Chrome.endTour(),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("test_barcode_scan_preselect_always_variant", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+
+            scan_barcode("VAR_RED_001"),
+
+            ProductConfiguratorPopup.pickRadio("Large"),
+            Dialog.confirm("Add"),
+            ProductScreen.selectedOrderlineHas(
+                "Variant Barcode Product",
+                "1.0",
+                "10.0",
+                "Red, Large"
+            ),
+
+            scan_barcode("VAR_BLUE_001"),
+            Dialog.confirm("Add"),
+            ProductScreen.selectedOrderlineHas(
+                "Variant Barcode Product",
+                "1.0",
+                "10.0",
+                "Blue, Small"
+            ),
+
+            Chrome.endTour(),
+        ].flat(),
+});
+>>>>>>> 7084b13ecc39726edf83e90332c991d75844e388
