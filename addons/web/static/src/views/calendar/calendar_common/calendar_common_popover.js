@@ -4,13 +4,13 @@ import { useService } from "@web/core/utils/hooks";
 import { CARD_ATTRIBUTE } from "@web/views/card/card_arch_parser";
 import { CardPopover } from "@web/views/card/card_popover/card_popover";
 import { parseXML } from "@web/core/utils/xml";
-import { getColor, getFormattedDateSpan } from "@web/views/calendar/utils";
+import { getFormattedDateSpan } from "@web/views/calendar/utils";
 
 import { useListener } from "@odoo/owl";
 
 export class CalendarCommonPopover extends CardPopover {
     static defaultFooterButtonsTemplate = "web.CalendarCommonPopover.DefaultFooterButtons";
-    static props = [...CardPopover.props, "record", "deleteRecord?"];
+    static props = [...CardPopover.props, "model", "record", "deleteRecord?"];
     static defaultProps = {
         ...CardPopover.defaultProps,
         deleteRecord: () => {},
@@ -39,36 +39,12 @@ export class CalendarCommonPopover extends CardPopover {
         this.computeDateTimeAndDuration();
     }
 
-    get resId() {
-        return this.props.record.id;
-    }
-
-    get popover() {
-        return this.props.model.meta.popover;
-    }
-
-    get fields() {
-        return this.props.model.meta.fields;
-    }
-
-    get resModel() {
-        return this.props.model.resModel;
-    }
-
-    get readonly() {
-        return !this.isEventEditable;
-    }
-
-    get closeButtonClass() {
-        return "o_cw_popover_close";
-    }
-
     get title() {
         return this.props.record.title || "";
     }
 
     get isEventEditable() {
-        return this.props.model.canEdit;
+        return !this.props.readonly;
     }
 
     get isEventDeletable() {
@@ -77,13 +53,6 @@ export class CalendarCommonPopover extends CardPopover {
 
     get isEventViewable() {
         return true;
-    }
-
-    get rootClass() {
-        const color = getColor(this.props.record.colorIndex);
-        return `o_cw_popover position-relative d-flex flex-column overflow-hidden o_calendar_color_${
-            typeof color === "number" ? color : 0
-        }`;
     }
 
     computeDateTimeAndDuration() {
@@ -160,7 +129,7 @@ export class CalendarCommonPopover extends CardPopover {
             `);
         }
         // Retro-compatibility layer: generate a card template from the fields in the arch
-        for (const fieldNode of Object.values(this.props.model.meta.popover.fieldNodes)) {
+        for (const fieldNode of Object.values(this.props.popover.fieldNodes)) {
             if (["1", "True"].includes(fieldNode.invisible)) {
                 items.push(`<field name="${fieldNode.name}" invisible="1"/>`);
                 continue;

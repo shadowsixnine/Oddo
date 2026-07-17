@@ -41,16 +41,31 @@ class CardPopoverCard extends Card {
 /**
  * Base component for the popovers used by views (calendar, gantt, map, ...)
  * to display a record as a "card" in a popover. Concrete popovers extend
- * this component and implement/override its `popover`, `fields`, `resModel`,
- * `readonly` and `getDefaultPopoverBody` members according to the shape of
- * their own view model.
+ * this component: the data that differs from one view to the other (the
+ * `<popover>` arch info, the fields, the resModel, ...) is passed in as
+ * props, computed by each view's renderer from its own model; only the
+ * behavior that truly needs to be specialized (`getDefaultPopoverBody`, ...)
+ * is overridden.
  */
 export class CardPopover extends Component {
     static template = "web.CardPopover";
     static components = { CardPopoverCard };
-    static props = ["model", "close", "context?", "reloadOnClose?", "openRecord?"];
+    static props = [
+        "close",
+        "popover",
+        "fields",
+        "resModel",
+        "resId",
+        "readonly",
+        "rootClass",
+        "context?",
+        "closeButtonClass?",
+        "reloadOnClose?",
+        "openRecord?",
+    ];
     static defaultProps = {
         context: {},
+        closeButtonClass: "",
         reloadOnClose: () => {},
         openRecord: () => {},
     };
@@ -60,9 +75,9 @@ export class CardPopover extends Component {
 
         onWillStart(async () => {
             const { xmlDoc, fields, displayDefaultFooter } = await buildCardPopover({
-                popover: this.popover,
-                fields: this.fields,
-                resModel: this.resModel,
+                popover: this.props.popover,
+                fields: this.props.fields,
+                resModel: this.props.resModel,
                 context: this.props.context,
                 viewService: this.viewService,
                 getDefaultBody: () => this.getDefaultPopoverBody(),
@@ -72,34 +87,6 @@ export class CardPopover extends Component {
             this.cardFields = fields;
             this.displayDefaultFooter = displayDefaultFooter;
         });
-    }
-
-    get resId() {
-        return this.props.resId;
-    }
-
-    get closeButtonClass() {
-        return "";
-    }
-
-    get rootClass() {
-        throw new Error("rootClass() must be implemented");
-    }
-
-    get popover() {
-        throw new Error("popover() must be implemented");
-    }
-
-    get fields() {
-        throw new Error("fields() must be implemented");
-    }
-
-    get resModel() {
-        throw new Error("resModel() must be implemented");
-    }
-
-    get readonly() {
-        throw new Error("readonly() must be implemented");
     }
 
     getDefaultPopoverBody() {
@@ -115,9 +102,9 @@ export class CardPopover extends Component {
             card: this.cardXmlDoc,
             context: this.props.context,
             fields: this.cardFields,
-            resModel: this.resModel,
-            resId: this.resId,
-            readonly: this.readonly,
+            resModel: this.props.resModel,
+            resId: this.props.resId,
+            readonly: this.props.readonly,
             afterButtonClicked: () => {
                 this.props.reloadOnClose();
                 this.props.close();

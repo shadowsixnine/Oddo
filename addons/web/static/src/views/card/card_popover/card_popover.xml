@@ -20,9 +20,9 @@
     </t>
 
     <t t-name="web.CardPopover">
-        <div t-custom-ref="root" t-att-class="this.rootClass">
+        <div t-custom-ref="root" t-att-class="this.props.rootClass">
             <div class="p-1 cursor-pointer d-flex justify-content-center position-absolute top-0 end-0"
-                t-att-class="this.closeButtonClass"
+                t-att-class="this.props.closeButtonClass"
                 t-on-click.stop="this.props.close">
                 <i class="oi oi-close"/>
             </div>
