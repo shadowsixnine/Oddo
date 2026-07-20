@@ -1,17 +1,21 @@
 import { Component, onPatched, props, signal, t } from "@odoo/owl";
+import { Dropdown } from "@web/core/dropdown/dropdown";
+import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { getActiveHotkey } from "@web/core/hotkeys/hotkey_service";
-import { SectionDropdown } from "../section_dropdown/section_dropdown";
 
 export class SectionRow extends Component {
     static template = "account.SectionRow";
-
-    static components = { SectionRow, SectionDropdown };
+    static components = { Dropdown, DropdownItem };
 
     props = props({
-        isSubsection: t.boolean(),
-        section: t.object(),
-        state: t.object(),
-        selectedSectionId: t.number(),
+        children: t.array().optional([]),
+        id: t.or([t.boolean(), t.number()]).optional(),
+        name: t.string(),
+        parent_id: t.or([t.boolean(), t.number()]).optional(false),
+        sequence: t.number().optional(),
+        subtotal: t.number().optional(0),
+        isOpen: t.boolean().optional(false),
+        editing: t.boolean(),
         filtered: t.boolean(),
     });
 
@@ -19,26 +23,37 @@ export class SectionRow extends Component {
 
     setup() {
         onPatched(() => {
-            if (this.props.state.addingSectionTarget || this.props.state.renamingSectionId) {
-                console.log("FOCUS");
+            if (this.props.editing) {
                 this.InputRef()?.focus();
             }
         });
     }
 
-    get hasChildren() {
-        return this.props.section.children.length;
+    get isFiltered() {
+        return this.isSelected && this.env.searchModel.selectedSection.filtered;
     }
 
     get isSelected() {
-        return this.props.selectedSectionId === this.props.section.id;
+        return this.env.searchModel.selectedSection.sectionId === this.props.id;
+    }
+
+    get isSection() {
+        return !this.isSubsection;
+    }
+
+    get isSubsection() {
+        return !!this.props.parent_id;
+    }
+
+    get hasChildren() {
+        return this.props.children.length;
     }
 
     onSectionLabelKeydown(ev) {
         const hotkey = getActiveHotkey(ev);
         if (hotkey === "Enter" || hotkey === " ") {
             ev.preventDefault();
-            this.env.setSelectedSection(this.props.section.id, this.props.filtered);
+            this.env.setSelectedSection(this.props.id);
         }
     }
 }

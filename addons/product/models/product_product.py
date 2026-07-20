@@ -497,9 +497,7 @@ class ProductProduct(models.Model):
 
         order_lines = self.env[order_model].browse(order_id)[line_field]
         product_ids = (
-            order_lines.filtered(lambda line: line._is_in_section(ctx.get('section_id')))
-            .mapped("product_id")
-            .ids
+            order_lines.filtered(lambda line: line._is_in_section()).mapped("product_id").ids
         )
 
         return [('id', 'in', product_ids)]

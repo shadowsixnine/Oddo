@@ -44,8 +44,8 @@ export class PurchaseSuggestCatalogKanbanController extends ProductCatalogKanban
         );
         searchModel.toggleFilters(["suggested", "products_in_purchase_order"], true);
         searchModel.trigger("section-subtotal-change", {
-            sectionId,
-            subtotalDelta,
+            sectionId: sectionId,
+            subtotalDelta: subtotalDelta,
         });
     }
 

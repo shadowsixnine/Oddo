@@ -109,7 +109,6 @@ class ProductCatalogMixin(models.AbstractModel):
         return {
             'id': section.id,
             'sequence': section.sequence,
-            'display_type': section.display_type,
             'subtotal': 0.0,
         }
 
@@ -152,41 +151,34 @@ class ProductCatalogMixin(models.AbstractModel):
         :param str child_field: Field name of the order's lines (e.g., 'order_line').
         :return: A dictionary containing order information and sections data.
         """
-
         self.ensure_one()
 
         return {
             "order_details": {
                 "amount_untaxed": self.amount_untaxed,
-                "currency_id": self.currency_id.id,
                 "name": self.name,
             },
             "sections": self._get_sections(child_field),
         }
 
-    def _get_sections(self, child_field, **kwargs) -> list[dict]:  # noqa: ARG002
+    def _get_sections(self, child_field) -> list[dict]:
         """Return section data for the product catalog display.
 
         :param str child_field: name of the one2many field holding the catalog lines.
-        :param dict kwargs: Additional values given for inherited models.
-        :return: List of section dicts with 'id', 'name', 'sequence', 'parent_id', 'display_type'
-                 and 'subtotal'
+        :return: Ordered list of section details (id, name, sequence, parent_id, subtotal)
         """
-        sections = {}
         lines = self.with_company(self.company_id)[child_field]
-        for line in lines.sorted('sequence'):
-            # TODO ASK BOJE what should we do with optional (sub)sections ?
-            if line.display_type in ('line_section', 'line_subsection'):
-                sections[line.id] = {
-                    'id': line.id,
-                    'name': line.name,
-                    'sequence': line.sequence,
-                    'parent_id': line.parent_id.id if line.parent_id else False,
-                    'display_type': line.display_type,
-                    'subtotal': line._get_section_totals('price_subtotal'),
-                }
-
-        return sorted(sections.values(), key=lambda x: x['sequence'])
+        return [
+            {
+                'id': line.id,
+                'name': line.name,
+                'sequence': line.sequence,
+                'parent_id': line.parent_id.id,
+                'subtotal': line._get_section_totals('price_subtotal'),
+            }
+            for line in lines.sorted('sequence')
+            if line.display_type in ('line_section', 'line_subsection')
+        ]
 
     def _get_section_lines(self, child_field, section_id=None):
         self.ensure_one()

@@ -55,7 +55,7 @@
 
     <t t-name="account.ProductCatalog.Sections">
         <header class="d-flex align-items-center cursor-default mb-3">
-            <b class="me-2" t-out="this.order.name"/>
+            <b class="me-2" t-out="this.orderName"/>
             <button
                 t-attf-class="btn btn-sm ms-auto #{this.env.isSmall ? 'btn-link p-0' : 'btn-secondary'}"
                 t-on-click="() => this.enableSectionInput()"
@@ -67,28 +67,25 @@
         <ul class="list-group d-block" t-custom-ref="sectionTreeRef">
             <t t-foreach="this.state.sections" t-as="section" t-key="section.id">
                 <SectionRow
-                    isSubsection="false"
-                    section="section"
-                    selectedSectionId="this.selectedSection.sectionId"
-                    filtered="this.selectedSection.filtered"
-                    state="this.state"
+                    t-props="section"
+                    filtered="this.selectedSection.filtered &amp;&amp; this.selectedSection.sectionId === section.id"
+                    editing="this.state.editingSection &amp;&amp; this.selectedSection.sectionId === section.id"
                 />
+                <ul t-if="section.isOpen" class="list-group border-0">
+                    <t t-foreach="section.children" t-as="child" t-key="child.id">
+                        <SectionRow
+                            t-props="child"
+                            filtered="this.selectedSection.filtered &amp;&amp; this.selectedSection.sectionId === child.id"
+                            editing="this.state.editingSection &amp;&amp; this.selectedSection.sectionId === child.id"
+                        />
+                    </t>
+                </ul>
             </t>
         </ul>
-        <input
-            t-if="this.state.addingSectionTarget === 'section'"
-            class="o_section_input py-1"
-            type="text"
-            placeholder="Enter a description"
-            t-model.proxy="this.state.newSectionName"
-            t-on-keydown="(ev) => this.onSectionInputKeydown(ev)"
-            t-on-blur="() => this.createSection()"
-            t-ref="this.sectionInputRef"
-        />
         <div class="mt-3 border-top">
             <div class="d-flex justify-content-between mt-4">
                 <span>Total</span>
-                <span t-out="this.getFormattedSubTotal(this.state.totalUntaxedAmount)"/>
+                <span t-out="this.formatAmount(this.state.totalUntaxedAmount)"/>
             </div>
         </div>
     </t>

@@ -1,4 +1,4 @@
-import { onPatched, onWillStart, proxy, signal } from "@odoo/owl";
+import { onWillStart, proxy, signal } from "@odoo/owl";
 import { formatCurrency } from "@web/core/currency";
 import { getActiveHotkey } from "@web/core/hotkeys/hotkey_service";
 import { useBus, useService } from "@web/core/utils/hooks";
@@ -17,33 +17,36 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
         super.setup();
 
         this.showSections = this.env.model.config.context.show_sections;
+        if (!this.showSections) {
+            return;
+        }
+
         this.orderModel = this.env.model.config.context.product_catalog_order_model;
         this.childField = this.env.model.config.context.child_field;
         this.orderId = this.env.model.config.context.order_id;
+        this.currencyId = this.env.model.config.context.product_catalog_currency_id;
 
         this.orm = useService("orm");
 
         this.state = proxy({
             ...this.state,
             dragging: false,
-            addingSectionTarget: "",
-            newSectionName: "",
-            renamingSectionId: null,
+            editingSection: false,
             sections: [],
             totalUntaxedAmount: 0.0,
         });
 
         useSubEnv({
+            formatAmount: this.formatAmount.bind(this),
             setSelectedSection: this.setSelectedSection.bind(this),
+            toggleSection: this.toggleSection.bind(this),
+            toggleSectionFilter: this.toggleSectionFilter.bind(this),
             enableSectionInput: this.enableSectionInput.bind(this),
             enableRenameSectionInput: this.enableRenameSectionInput.bind(this),
-            getFormattedSubTotal: this.getFormattedSubTotal.bind(this),
-            createSection: this.createSection.bind(this),
             renameSection: this.renameSection.bind(this),
             onSectionInputKeydown: this.onSectionInputKeydown.bind(this),
             duplicateSection: this.duplicateSection.bind(this),
             deleteSection: this.deleteSection.bind(this),
-            toggleSection: this.toggleSection.bind(this),
         });
 
         useBus(this.env.searchModel, "section-subtotal-change", ({ detail }) => {
@@ -51,23 +54,14 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
         });
 
         onWillStart(async () => {
-            if (!this.showSections) {
-                return;
-            }
-
             const { order_details, sections } = await this.orm.call(
                 this.orderModel,
                 "get_catalog_section_data",
                 [this.orderId],
-                {
-                    child_field: this.childField,
-                }
+                { child_field: this.childField },
             );
 
-            this.order = {
-                name: order_details.name,
-                currency_id: order_details.currency_id,
-            };
+            this.orderName = order_details.name;
             this.state.totalUntaxedAmount = order_details.amount_untaxed;
 
             this._setSectionsState(sections);
@@ -77,12 +71,6 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
         });
 
         this.sectionTreeRef = useRef("sectionTreeRef");
-
-        onPatched(() => {
-            if (this.state.addingSectionTarget) {
-                this.sectionInputRef()?.focus();
-            }
-        });
 
         useNestedSortable({
             ref: this.sectionTreeRef,
@@ -104,16 +92,13 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
                 return Boolean(node.parent_id) === Boolean(targetParentId);
             },
 
-            preventDrag: () => this.state.renamingSectionId,
-
+            preventDrag: () => this.state.editingSection,
             onDragStart: () => {
                 this.state.dragging = true;
             },
-
             onDragEnd: () => {
                 this.state.dragging = false;
             },
-
             onDrop: (params) => this.resequenceSections(params),
         });
     }
@@ -127,92 +112,99 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
         return this.env.searchModel.selectedSection;
     }
 
+    formatAmount(amount) {
+        return formatCurrency(amount, this.currencyId);
+    }
+
+    setSelectedSection(sectionId) {
+        const { sectionId: currentId } = this.selectedSection;
+
+        if (currentId === sectionId) {
+            // if already the selected section, (un)collapse the child sections
+            this.toggleSection(sectionId);
+            return;
+        }
+
+        this.env.searchModel.setSelectedSection(sectionId, this.selectedSection.filtered);
+    }
+
     enableSectionInput(parentId = null) {
-        this.state.addingSectionTarget = parentId ? `subsection_${parentId}` : "section";
+        if (this.state.editingSection) {
+            // forbid editing another line when one is still being edited
+            return;
+        }
+
+        const newSection = {
+            name: "",
+            id: false,
+            children: [],
+        };
+        if (parentId) {
+            const parentSection = this._findSectionById(parentId);
+            parentSection.children.push({
+                ...newSection,
+                parent_id: parentId,
+            });
+            parentSection.isOpen = true;
+        } else {
+            this.state.sections.push(newSection);
+        }
+        this.setSelectedSection(false);
+        this.state.editingSection = true;
     }
 
-    enableRenameSectionInput(section) {
-        this.state.renamingSectionId = section.id;
-        this.state.newSectionName = section.name;
+    enableRenameSectionInput(sectionId) {
+        this.state.editingSection = true;
+        this.setSelectedSection(sectionId);
     }
 
-    getFormattedSubTotal(amount) {
-        return formatCurrency(amount, this.order.currency_id);
-    }
-
-    onSectionInputKeydown(ev, parentId, renameId = null) {
+    onSectionInputKeydown(ev, sectionId) {
         if (this.env.isSmall) {
             return;
         }
 
         const hotkey = getActiveHotkey(ev);
         if (hotkey === "enter") {
-            if (renameId) {
-                this.renameSection(renameId);
-            } else {
-                this.createSection(parentId);
-            }
+            this.renameSection(sectionId, ev.target.value);
         } else if (hotkey === "escape") {
-            Object.assign(this.state, {
-                addingSectionTarget: "",
-                newSectionName: "",
-                renamingSectionId: null,
-            });
+            this.leaveEditionMode(sectionId);
         }
     }
 
-    setSelectedSection(sectionId = null, filtered = false) {
-        this.toggleSection(sectionId);
-
-        const { sectionId: currentId, filtered: currentFiltered } = this.selectedSection;
-        if (currentId === sectionId && currentFiltered === filtered) {
-            return;
-        }
-
-        this.env.searchModel.setSelectedSection(sectionId, filtered);
-    }
-
-    async createSection(parentId = null) {
-        const sectionName = this.state.newSectionName.trim();
-        if (!sectionName) {
-            this.state.addingSectionTarget = "";
-            return;
-        }
-
-        const section = await this.orm.call(this.orderModel, "create_section", [this.orderId], {
-            child_field: this.childField,
-            name: sectionName,
-            parent_id: parentId,
-        });
-
-        if (section) {
-            const newNode = {
-                ...section,
-                name: sectionName,
-                children: [],
-                isOpen: true,
-                parent_id: parentId,
-            };
-
-            if (parentId) {
-                const parent = this._findSectionById(parentId);
-                parent.children.push(newNode);
-                parent.isOpen = true;
-            } else {
-                this.state.sections.push(newNode);
+    leaveEditionMode(sectionId) {
+        if (!sectionId) {
+            const newSection = this._findSectionById(sectionId);
+            if (newSection.parent_id) {
+                const parentSection = this._findSectionById(newSection.parent_id);
+                parentSection.children = parentSection.children.filter(
+                    (subSection) => subSection.id !== false,
+                );
             }
-            this.setSelectedSection(section.id);
+            this.state.sections = this.state.sections.filter((section) => section.id !== false);
         }
-        Object.assign(this.state, {
-            addingSectionTarget: "",
-            newSectionName: "",
-        });
+        this.state.editingSection = false;
     }
 
-    async deleteSection(section) {
+    toggleSection(sectionId) {
+        // No need to call _findSectionById, only parent sections can be (un)folded.
+        const section = this.state.sections.find((section) => section.id === sectionId);
+        if (section?.children.length) {
+            section.isOpen = !section.isOpen;
+        }
+    }
+
+    toggleSectionFilter() {
+        this.env.searchModel.setSelectedSection(
+            this.selectedSection.sectionId,
+            !this.selectedSection.filtered,
+        );
+    }
+
+    async deleteSection(sectionId) {
+        const section = this._findSectionById(sectionId);
         await this.orm.call(this.orderModel, "delete_section", [this.orderId], {
             child_field: this.childField,
-            section_id: section.id,
+            section_id: sectionId,
         });
 
         if (section.parent_id) {
@@ -224,50 +216,65 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
 
         this.updateSectionSubtotal(section.parent_id || section.id, -section.subtotal);
 
-        const { sectionId, filtered } = this.selectedSection;
+        const { selectedSectionId } = this.selectedSection;
 
-        if (sectionId === section.id) {
-            this.setSelectedSection(this.state.sections[0]?.id || false, false);
+        if (selectedSectionId === sectionId) {
+            this.setSelectedSection(this.state.sections[0]?.id || false);
         } else if (sectionId === section.parent_id) {
-            this.setSelectedSection(sectionId, filtered);
+            this.setSelectedSection(sectionId);
         }
     }
 
-    async duplicateSection(section) {
+    async duplicateSection(sectionId) {
         const { sections, duplicated_section_id } = await this.orm.call(
             this.orderModel,
             "duplicate_section",
             [this.orderId],
             {
                 child_field: this.childField,
-                section_id: section.id,
-            }
+                section_id: sectionId,
+            },
         );
 
         this._setSectionsState(sections);
-        this.env.setSelectedSection(duplicated_section_id, false);
+        this.env.setSelectedSection(duplicated_section_id);
     }
 
-    async renameSection(sectionId) {
-        const name = this.state.newSectionName.trim();
+    async renameSection(sectionId, newName) {
+        const name = newName.trim();
         if (!name) {
-            this.state.renamingSectionId = null;
+            this.leaveEditionMode(sectionId);
             return;
         }
 
-        await this.orm.call(this.orderModel, "rename_section", [this.orderId], {
-            child_field: this.childField,
-            section_id: sectionId,
-            new_name: name,
-        });
-
         const section = this._findSectionById(sectionId);
-        if (section) {
-            section.name = name;
+        if (!section) {
+            return;
         }
 
-        this.state.renamingSectionId = null;
-        this.state.newSectionName = "";
+        if (sectionId === false) { // unsaved section
+            const section_data = await this.orm.call(
+                this.orderModel,
+                "create_section",
+                [this.orderId],
+                {
+                    child_field: this.childField,
+                    name: newName,
+                    parent_id: section.parent_id,
+                },
+            );
+            Object.assign(section, section_data);
+            section.name = newName;
+            this.setSelectedSection(section.id);
+        } else {
+            await this.orm.call(this.orderModel, "rename_section", [this.orderId], {
+                child_field: this.childField,
+                section_id: sectionId,
+                new_name: name,
+            });
+            section.name = name;
+        }
+        this.state.editingSection = false;
     }
 
     async resequenceSections({ element, parent, next }) {
@@ -316,13 +323,6 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
             new_parent_section_id: newParentSectionId,
             insert_before_section_sequence: insertBeforeSectionSequence,
         });
-    }
-
-    toggleSection(sectionId) {
-        const section = this._findSectionById(sectionId);
-        if (section?.children.length) {
-            section.isOpen = !section.isOpen;
-        }
     }
 
     updateSectionSubtotal(sectionId, subtotalDelta) {
