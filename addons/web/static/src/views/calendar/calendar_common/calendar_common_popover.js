@@ -257,7 +257,11 @@ export class CalendarCommonPopover extends Component {
             const widget = `widget="${fieldNode.widget || fieldNode.type}"`;
             const options = `options='${JSON.stringify(fieldNode.options)}'`;
             const readonly = fieldNode.readonly ? `readonly="${fieldNode.readonly}"` : "";
-            const field = `<field name="${fieldNode.name}" ${options} ${widget} ${readonly}/>`;
+            const attributes = [];
+            for (const attribute in fieldNode.attrs) {
+                attributes.push(`${attribute}="${fieldNode.attrs[attribute]}"`);
+            }
+            const field = `<field name="${fieldNode.name}" ${options} ${widget} ${readonly} ${attributes.join(" ")}/>`;
             let label = "";
             if (!fieldNode.options.noLabel && fieldNode.type !== "properties") {
                 label = fieldNode.options.icon
