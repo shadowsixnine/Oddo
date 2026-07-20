@@ -283,7 +283,11 @@ export class ImageStrategyPlugin extends Plugin {
      * <i>/<span> fa + circle should be centered properly when the icon is converted into an image
      *
      */
-    // TODO EGGMAIL: implement the parsing variant to support OI icons (vs FA icons)
+    // TODO EGGMAIL: create an attachment with the resulting icon, that can
+    // be reused for multiple distinct emails, instead of using the route.
+    // refactor the python function to be able to construct the image data,
+    // and return a route result, but for newer mails, convert the result to
+    // a shared attachment
     buildFontIconImageRef({ imageNode: fontIcon, shouldBeBlock }) {
         // TODO EGGMAIL: rgba is an alias for rgb
         // rgb can also have an alpha channel

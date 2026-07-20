@@ -345,7 +345,7 @@
                         <img class="img img-fluid o_editable_media"
                             src="/mass_mailing/static/src/img/snippets_demo/s_showcase.jpg"
                             data-original-src="/mass_mailing/static/src/img/snippets_demo/s_showcase.jpg"
-                            data-original-mimetype="image/jpeg"
+                            data-format-mimetype="image/jpeg"
                             data-mimetype="image/jpeg"/>
                     </div>
                 </div>
@@ -363,7 +363,7 @@
                         <img class="img img-fluid mx-auto o_editable_media"
                             src="/mass_mailing/static/shapes/s_attributes_4.svg"
                             data-original-src="/mass_mailing/static/shapes/s_attributes_4.svg"
-                            data-original-mimetype="image/svg+xml"
+                            data-format-mimetype="image/svg+xml"
                             data-mimetype="image/svg+xml"/>
                     </div>
                 </div>
@@ -377,7 +377,7 @@
                         <img class="img img-fluid mx-auto o_editable_media"
                             src="/mass_mailing/static/shapes/s_attributes_5.svg"
                             data-original-src="/mass_mailing/static/shapes/s_attributes_5.svg"
-                            data-original-mimetype="image/svg+xml"
+                            data-format-mimetype="image/svg+xml"
                             data-mimetype="image/svg+xml"/>
                     </div>
                 </div>

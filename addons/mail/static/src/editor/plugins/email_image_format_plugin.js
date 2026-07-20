@@ -10,6 +10,45 @@ import { registry } from "@web/core/registry";
 const EMAIL_RESTRICTED_IMAGE_MIMETYPES = ["image/svg+xml", "image/webp"];
 const EMAIL_RESTRICTED_IMAGE_MIMETYPES_SET = new Set(EMAIL_RESTRICTED_IMAGE_MIMETYPES);
 
+// TODO EGGMAIL: what's done in this file is very dubious and does not seem to work
+// we create attachments in the wrong format, we don't actually handle all base64 data
+// we only process non-svg files, ...
+// what we need to do in this plugin:
+// - ensure there is NO base64 url in this file anymore
+// - convert webp to png using default editor functions as this is pretty straightforward
+// what we do NOT need to do in this plugin => convert_inline:
+// - convert svg element to img element
+// - convert img svg to img png
+// - avoid creating a billion attachments (eg at each convert_inline)
+// - background-image "filter" are annoying (avoid creating a billion attachments)
+// strategy: give the editor control over the converter
+// allow to apply the measuring phase of the converter and expose its shared functions
+// allow this plugin access to the converter through the config
+// resolve all issues in this plugin by adding a data attribute (data-email-image-src)
+// whenever an image or background is modified,
+// -> do nothing
+// -> wait for savePendingImages stuff => call to sanitizeImages
+// -> for each illegal image, identify the "conversion" arguments
+// -> search the cache for these "conversion" arguments -> use existing attachment
+// -> // TODO EGGMAIL: identify what is an "optimized image"
+// -> create attachment for a specific configuration (svg, background with filter, ...)
+
+// API
+/**
+ * main entry: sanitizeImages
+ * - find all svg elements => drawImage PNG => create attachment from image data (data-email-image-src)
+ * - find all image with base64 src => create attachment as is (keep format)
+ * - find all image with svg file => drawImage PNG => create attachment from image data (data-email-image-src)
+ * - find all image with webp file => convert to png, create attachment (data-email-image-src)
+ * need: drawImage process (measuring width)
+ * webp to png process
+ * createAttachment process
+ * handle background image gradient => re-generate an image with the gradient included in the image, + formatting if necessary
+ * search for filters => re-generate an image with the filter included in the image, ignore the filter (will often not be a file anyway)
+ * 
+ */
+
+
 /**
  * TODO EGGMAIL:
  * Argument to be made that this should still be done during convert_inline, as
@@ -19,8 +58,8 @@ const EMAIL_RESTRICTED_IMAGE_MIMETYPES_SET = new Set(EMAIL_RESTRICTED_IMAGE_MIME
  * - if not (eg for svg which are not attachments), move the logic to convert_inline?
  * - or we don't care about that and keep things as is
  */
-export class ImageEmailFormatPlugin extends Plugin {
-    static id = "imageEmailFormat";
+export class EmailImageFormatPlugin extends Plugin {
+    static id = "emailImageFormat";
     static dependencies = ["imagePostProcess", "imageSave"];
     static shared = ["sanitizeImages"];
     static defaultConfig = {
@@ -62,8 +101,18 @@ export class ImageEmailFormatPlugin extends Plugin {
         return oldSrcToNewSrcMap;
     }
 
-    convertSvgHTMLToB64(svgHTML) {
-        return this.textDecoder.decode(this.textEncoder.encode(svgHTML));
+    async convertSvgHTMLToB64(svg) {
+        const svgString = new XMLSerializer().serializeToString(svg);
+
+        const blob = new Blob([svgString], { type: "image/svg+xml" });
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+
+        ctx.drawImage(img, 0, 0, width, height);
+
+        URL.revokeObjectURL(url);
     }
 
     /**
@@ -107,7 +156,7 @@ export class ImageEmailFormatPlugin extends Plugin {
             fileName: attachment.name,
             mimetype: attachment.mimetype,
             mimetypeBeforeConversion: attachment.mimetype,
-            originalId: attachment.id,
+            attachmentId: attachment.id,
             originalSrc: attachment.image_src,
         });
         if (el.matches("img")) {
@@ -171,11 +220,11 @@ export class ImageEmailFormatPlugin extends Plugin {
             // No attachment is currently available for the image.
             return;
         }
-        if (
-            !EMAIL_RESTRICTED_IMAGE_MIMETYPES_SET.has(data.mimetypeBeforeConversion) ||
-            (el.dataset.formatMimetype &&
-                !EMAIL_RESTRICTED_IMAGE_MIMETYPES_SET.has(el.dataset.formatMimetype))
-        ) {
+        const mimetype = data.formatMimetype || data.mimetypeBeforeConversion;
+        if (mimetype && !EMAIL_RESTRICTED_IMAGE_MIMETYPES_SET.has(mimetype)) {
+            // The image exposes a valid email image format or a SVG image
+            // that will need to be converted during convert inline at specific
+            // dimensions.
             return;
         }
         const resizeWidth = await this.getImageWidth(data.originalSrc, data.width);
@@ -228,4 +277,4 @@ export class ImageEmailFormatPlugin extends Plugin {
     }
 }
 
-registry.category("mail-core-plugins").add(ImageEmailFormatPlugin.id, ImageEmailFormatPlugin);
+registry.category("mail-core-plugins").add(EmailImageFormatPlugin.id, EmailImageFormatPlugin);

@@ -118,6 +118,7 @@ export class FilterContentPlugin extends Plugin {
             when: ({ attributeName, referenceNode }) =>
                 referenceNode.nodeName === "T" && !attributeName.startsWith("t-"),
         });
+        rules.block("srcset");
     }
 
     provideStyleRules(rules) {
@@ -173,7 +174,8 @@ export class FilterContentPlugin extends Plugin {
     }
 
     genericBackgroundStyleRules(rules) {
-        // TODO EGGMAIL: maybe not restrictive enough
+        // TODO EGGMAIL: not restrictive enough (eg linear gradient on
+        // background images)
         rules.allow(/^background(-.*)?$/);
     }
 
