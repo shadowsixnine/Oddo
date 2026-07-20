@@ -1317,6 +1317,20 @@ class StockQuant(models.Model):
         if not self.env['ir.config_parameter'].sudo().get_param('stock.skip_quant_tasks'):
             self._quant_tasks()
         ctx = dict(self.env.context or {})
+<<<<<<< 378f8b94df2073fe638b060d9214965b2ee15351
+||||||| 0512ebd4c8cc277fdb4fbe0f57619a0bd61192c2
+        if not domain:
+            domain = []
+        domain += [('product_id.company_id', 'in', ctx.get('allowed_company_ids', []) + [False])]
+=======
+        if not domain:
+            domain = []
+        domain += [
+            '|',
+            ('product_id.company_id', 'parent_of', ctx.get('allowed_company_ids', [])),
+            ('product_id.company_id', '=', False)
+        ]
+>>>>>>> c04f674e8a94a65d66e795ef1896fcb3425ecdd5
         ctx['inventory_report_mode'] = True
         ctx.pop('group_by', None)
 
