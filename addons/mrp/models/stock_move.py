@@ -707,3 +707,9 @@ class StockMove(models.Model):
         else:
             res['raw_material_production_id'] = self.production_id.id
         return res
+
+    def action_scrap(self):
+        for scrap in self:
+            if scrap.production_id and scrap.lot_ids:
+                scrap.production_id.move_raw_ids.move_line_ids.filtered(lambda ml: ml.lot_id in scrap.lot_ids).picked = False
+        return super().action_scrap()
