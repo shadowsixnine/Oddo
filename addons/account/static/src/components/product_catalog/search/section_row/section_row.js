@@ -29,12 +29,8 @@ export class SectionRow extends Component {
         });
     }
 
-    get isFiltered() {
-        return this.isSelected && this.env.searchModel.selectedSection.filtered;
-    }
-
     get isSelected() {
-        return this.env.searchModel.selectedSection.sectionId === this.props.id;
+        return this.env.searchModel.selectedSectionId === this.props.id;
     }
 
     get isSection() {

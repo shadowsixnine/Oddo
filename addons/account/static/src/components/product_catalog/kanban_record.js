@@ -9,7 +9,7 @@ patch(ProductCatalogKanbanRecord.prototype, {
 
         useSubEnv({
             ...this.env,
-            selectedSectionId: this.env.searchModel.selectedSection.sectionId,
+            selectedSectionId: this.env.searchModel.selectedSectionId,
         });
     },
 
@@ -23,8 +23,7 @@ patch(ProductCatalogKanbanRecord.prototype, {
     _getUpdateQuantityAndGetPriceParams() {
         return {
             ...super._getUpdateQuantityAndGetPriceParams(),
-            section_id:
-                this.env.selectedSectionId ?? this.env.searchModel.selectedSection.sectionId,
+            section_id: this.env.selectedSectionId ?? this.env.searchModel.selectedSectionId,
         };
     },
 

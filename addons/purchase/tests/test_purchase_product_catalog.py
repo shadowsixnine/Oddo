@@ -85,7 +85,7 @@ class TestPurchaseProductCatalog(AccountTestInvoicingCommon, HttpCase):
             headers={'Content-Type': 'application/json'},
         )
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json()['result'], other_product_price_converted)
+        self.assertEqual(resp.json()['result']['price'], other_product_price_converted)
 
         resp = self.url_open(
             url='/product/catalog/update_order_line_info',
@@ -102,7 +102,7 @@ class TestPurchaseProductCatalog(AccountTestInvoicingCommon, HttpCase):
             headers={'Content-Type': 'application/json'},
         )
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json()['result'], company_product_price)
+        self.assertEqual(resp.json()['result']['price'], company_product_price)
 
         self._enable_uom()
         pack_6_uom = self.env.ref('uom.product_uom_pack_6')
@@ -118,7 +118,7 @@ class TestPurchaseProductCatalog(AccountTestInvoicingCommon, HttpCase):
                 'uom_id': pack_6_uom.id,
             },
             headers={'Content-Type': 'application/json'},
-        )
+        )['price']
         self.assertTrue(resp)
         product_uom_factor = purchase_order.order_line[0]._get_product_catalog_lines_data(purchase_order)['productUomFactor']
         self.assertEqual(resp, other_product_price_converted * 6)

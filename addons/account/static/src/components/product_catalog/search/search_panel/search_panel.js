@@ -30,7 +30,6 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
 
         this.state = proxy({
             ...this.state,
-            dragging: false,
             editingSection: false,
             sections: [],
             totalUntaxedAmount: 0.0,
@@ -58,7 +57,7 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
                 this.orderModel,
                 "get_catalog_section_data",
                 [this.orderId],
-                { child_field: this.childField },
+                { child_field: this.childField }
             );
 
             this.orderName = order_details.name;
@@ -93,12 +92,7 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
             },
 
             preventDrag: () => this.state.editingSection,
-            onDragStart: () => {
-                this.state.dragging = true;
-            },
-            onDragEnd: () => {
-                this.state.dragging = false;
-            },
+
             onDrop: (params) => this.resequenceSections(params),
         });
     }
@@ -108,8 +102,12 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
         this.state.sidebarExpanded ||= this.showSections;
     }
 
-    get selectedSection() {
-        return this.env.searchModel.selectedSection;
+    get selectedSectionId() {
+        return this.env.searchModel.selectedSectionId;
+    }
+
+    get filterBySection() {
+        return this.env.searchModel.filterBySection;
     }
 
     formatAmount(amount) {
@@ -117,15 +115,13 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
     }
 
     setSelectedSection(sectionId) {
-        const { sectionId: currentId } = this.selectedSection;
-
-        if (currentId === sectionId) {
+        if (this.selectedSectionId === sectionId) {
             // if already the selected section, (un)collapse the child sections
             this.toggleSection(sectionId);
             return;
         }
 
-        this.env.searchModel.setSelectedSection(sectionId, this.selectedSection.filtered);
+        this.env.searchModel.setSelectedSection(sectionId);
     }
 
     enableSectionInput(parentId = null) {
@@ -177,7 +173,7 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
             if (newSection.parent_id) {
                 const parentSection = this._findSectionById(newSection.parent_id);
                 parentSection.children = parentSection.children.filter(
-                    (subSection) => subSection.id !== false,
+                    (subSection) => subSection.id !== false
                 );
             }
             this.state.sections = this.state.sections.filter((section) => section.id !== false);
@@ -194,10 +190,7 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
     }
 
     toggleSectionFilter() {
-        this.env.searchModel.setSelectedSection(
-            this.selectedSection.sectionId,
-            !this.selectedSection.filtered,
-        );
+        this.env.searchModel.setFilterBySection(!this.filterBySection);
     }
 
     async deleteSection(sectionId) {
@@ -216,9 +209,7 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
 
         this.updateSectionSubtotal(section.parent_id || section.id, -section.subtotal);
 
-        const { selectedSectionId } = this.selectedSection;
-
-        if (selectedSectionId === sectionId) {
+        if (this.selectedSectionId === sectionId) {
             this.setSelectedSection(this.state.sections[0]?.id || false);
         } else if (sectionId === section.parent_id) {
             this.setSelectedSection(sectionId);
@@ -233,11 +224,15 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
             {
                 child_field: this.childField,
                 section_id: sectionId,
-            },
+            }
         );
 
         this._setSectionsState(sections);
-        this.env.setSelectedSection(duplicated_section_id);
+        const duplicatedSection = this._findSectionById(duplicated_section_id);
+        if (duplicatedSection.parent_id) {
+            this._findSectionById(duplicatedSection.parent_id).isOpen = true;
+        }
+        this.setSelectedSection(duplicated_section_id);
     }
 
     async renameSection(sectionId, newName) {
@@ -252,7 +247,8 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
             return;
         }
 
-        if (sectionId === false) { // unsaved section
+        if (sectionId === false) {
+            // unsaved section
             const section_data = await this.orm.call(
                 this.orderModel,
                 "create_section",
@@ -261,7 +257,7 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
                     child_field: this.childField,
                     name: newName,
                     parent_id: section.parent_id,
-                },
+                }
             );
             Object.assign(section, section_data);
             section.name = newName;

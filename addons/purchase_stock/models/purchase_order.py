@@ -173,7 +173,7 @@ class PurchaseOrder(models.Model):
         po_lines_commands = []
         subtotal_delta = 0.0
         lines_by_product = self._get_product_catalog_record_lines(
-            products.ids, child_field='order_line'
+            products.ids, child_field='order_line', section_id=ctx.get('section_id')
         )
         new_line_sequence = None
         if section_id := ctx.get('section_id'):
@@ -188,7 +188,7 @@ class PurchaseOrder(models.Model):
                 self.partner_id,
                 self
             )
-            existing_lines = lines_by_product[product.id]
+            existing_lines = lines_by_product.get(product, self.env['purchase.order.line'])
 
             if new_line_sequence:
                 suggest_line['sequence'] = new_line_sequence

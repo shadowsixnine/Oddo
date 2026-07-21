@@ -35,7 +35,6 @@ export class PurchaseSuggestCatalogKanbanController extends ProductCatalogKanban
     /** Add all suggested products to the purchase order */
     async onAddAll() {
         const { searchModel } = this.env;
-        const { sectionId } = searchModel.selectedSection;
         const subtotalDelta = await this.model.orm.call(
             "purchase.order",
             "action_purchase_order_suggest",
@@ -44,7 +43,7 @@ export class PurchaseSuggestCatalogKanbanController extends ProductCatalogKanban
         );
         searchModel.toggleFilters(["suggested", "products_in_purchase_order"], true);
         searchModel.trigger("section-subtotal-change", {
-            sectionId: sectionId,
+            sectionId: searchModel.selectedSectionId,
             subtotalDelta: subtotalDelta,
         });
     }

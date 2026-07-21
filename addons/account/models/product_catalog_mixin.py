@@ -32,14 +32,17 @@ class ProductCatalogMixin(models.AbstractModel):
     def _get_product_catalog_record_lines(
         self, product_ids, child_field, *, section_id=None, **kwargs
     ):
-        if not self._has_sections() or section_id:
+        if not self._has_sections() or section_id is not None:
             return super()._get_product_catalog_record_lines(
                 product_ids, child_field, section_id=section_id, **kwargs
             )
 
         # If no particular section was chosen, use the first one by default (if any).
-        first_child = self[child_field][:1]
-        if first_child.display_type == 'line_section':
+        first_child = next(
+            (line for line in self[child_field] if line.display_type == 'line_section'),
+            False,
+        )
+        if first_child:
             section_id = first_child.id
 
         return super()._get_product_catalog_record_lines(

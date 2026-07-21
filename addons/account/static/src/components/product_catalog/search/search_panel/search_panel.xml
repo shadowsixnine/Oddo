@@ -68,15 +68,15 @@
             <t t-foreach="this.state.sections" t-as="section" t-key="section.id">
                 <SectionRow
                     t-props="section"
-                    filtered="this.selectedSection.filtered &amp;&amp; this.selectedSection.sectionId === section.id"
-                    editing="this.state.editingSection &amp;&amp; this.selectedSection.sectionId === section.id"
+                    filtered="this.filterBySection &amp;&amp; this.selectedSectionId === section.id"
+                    editing="this.state.editingSection &amp;&amp; this.selectedSectionId === section.id"
                 />
                 <ul t-if="section.isOpen" class="list-group border-0">
                     <t t-foreach="section.children" t-as="child" t-key="child.id">
                         <SectionRow
                             t-props="child"
-                            filtered="this.selectedSection.filtered &amp;&amp; this.selectedSection.sectionId === child.id"
-                            editing="this.state.editingSection &amp;&amp; this.selectedSection.sectionId === child.id"
+                            filtered="this.filterBySection &amp;&amp; this.selectedSectionId === child.id"
+                            editing="this.state.editingSection &amp;&amp; this.selectedSectionId === child.id"
                         />
                     </t>
                 </ul>

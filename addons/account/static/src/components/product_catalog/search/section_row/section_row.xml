@@ -9,7 +9,7 @@
 
             <div
                 t-attf-class="o_section_row list-group-item list-group-item-action d-flex align-items-center gap-1 border-0 cursor-pointer
-                    {{this.isSubsection ? 'o_subsection_row' : ''}} {{this.isSelected ? 'o_selected_section' : ''}}
+                    {{this.isSubsection ? 'o_subsection_row' : ''}} {{this.isSelected &amp;&amp; !this.props.editing ? 'o_selected_section' : ''}}
                 "
                 t-on-click="() => this.env.setSelectedSection(this.props.id)"
             >
