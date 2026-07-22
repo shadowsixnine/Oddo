@@ -578,7 +578,10 @@ class ProductProduct(models.Model):
                 in_qty = move._get_valued_qty(lot=lot)
                 in_value = move_value
                 if lot:
-                    in_value = in_value * in_qty / move._get_valued_qty()
+                    if move._get_valued_qty():
+                        in_value = in_value * in_qty / move._get_valued_qty()
+                    else:
+                        in_value = 0
             if in_qty > quantity:
                 in_value = in_value * quantity / in_qty
                 in_qty = quantity
