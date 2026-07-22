@@ -9,7 +9,14 @@ import { deserializeDateTime } from "@web/core/l10n/dates";
 import { rpc, ConnectionLostError } from "@web/core/network/rpc";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+<<<<<<< 41acc488aaf195af963309d378d8f45b0d2613b6
 import { isIosApp } from "@web/core/browser/feature_detection";
+||||||| 1566c3d7d4e0d81ab93c3d2e9d3464c0679f2ff6
+import { isIosApp } from "@web/core/browser/feature_detection";
+import { ConnectionLostError } from "@web/core/network/rpc_service";
+=======
+import { ConnectionLostError } from "@web/core/network/rpc_service";
+>>>>>>> c7e550ce51d04f63d6b6ba38ffca1b9d556c0b20
 import { _t } from "@web/core/l10n/translation";
 const { DateTime } = luxon;
 
@@ -88,8 +95,7 @@ export class ActivityMenu extends Component {
         }
         this._attendanceInProgress = true;
 
-        if (!isIosApp() && navigator.onLine) { // iOS app lacks permissions to call `getCurrentPosition`
-
+        if (navigator.geolocation && navigator.onLine) {
             navigator.geolocation.getCurrentPosition(
                 async ({coords: {latitude, longitude}}) => {
                     await this.checking(latitude, longitude);

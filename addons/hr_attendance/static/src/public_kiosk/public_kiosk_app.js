@@ -2,7 +2,14 @@ import { App, whenReady, Component, useState, onWillStart } from "@odoo/owl";
 import { CardLayout } from "@hr_attendance/components/card_layout/card_layout";
 import { KioskManualSelection } from "@hr_attendance/components/manual_selection/manual_selection";
 import { makeEnv, startServices } from "@web/env";
+<<<<<<< 41acc488aaf195af963309d378d8f45b0d2613b6
 import { getTemplate } from "@web/core/templates";
+||||||| 1566c3d7d4e0d81ab93c3d2e9d3464c0679f2ff6
+import { templates } from "@web/core/assets";
+import { isIosApp } from "@web/core/browser/feature_detection";
+=======
+import { templates } from "@web/core/assets";
+>>>>>>> c7e550ce51d04f63d6b6ba38ffca1b9d556c0b20
 import { _t } from "@web/core/l10n/translation";
 import { MainComponentsContainer } from "@web/core/main_components_container";
 import { rpc } from "@web/core/network/rpc";
@@ -145,6 +152,7 @@ class kioskAttendanceApp extends Component{
     }
 
     async makeRpcWithGeolocation(route, params) {
+<<<<<<< 41acc488aaf195af963309d378d8f45b0d2613b6
         if (!isIosApp()) { // iOS app lacks permissions to call `getCurrentPosition`
             return new Promise((resolve) => {
                 navigator.geolocation.getCurrentPosition(
@@ -168,7 +176,54 @@ class kioskAttendanceApp extends Component{
         }
         else {
             return rpc(route, {...params})
+||||||| 1566c3d7d4e0d81ab93c3d2e9d3464c0679f2ff6
+        if (!isIosApp()) { // iOS app lacks permissions to call `getCurrentPosition`
+            return new Promise((resolve) => {
+                navigator.geolocation.getCurrentPosition(
+                    async ({ coords: { latitude, longitude } }) => {
+                        const result = await this.rpc(route, {
+                            ...params,
+                            latitude,
+                            longitude,
+                        });
+                        resolve(result);
+                    },
+                    async (err) => {
+                        const result = await this.rpc(route, {
+                            ...params
+                        });
+                        resolve(result);
+                    },
+                    { enableHighAccuracy: true }
+                );
+            });
         }
+        else {
+            return this.rpc(route, {...params})
+=======
+        if (!navigator.geolocation) {
+            return this.rpc(route, {...params})
+>>>>>>> c7e550ce51d04f63d6b6ba38ffca1b9d556c0b20
+        }
+        return new Promise((resolve) => {
+            navigator.geolocation.getCurrentPosition(
+                async ({ coords: { latitude, longitude } }) => {
+                    const result = await this.rpc(route, {
+                        ...params,
+                        latitude,
+                        longitude,
+                    });
+                    resolve(result);
+                },
+                async (err) => {
+                    const result = await this.rpc(route, {
+                        ...params
+                    });
+                    resolve(result);
+                },
+                { enableHighAccuracy: true }
+            );
+        });
     }
 
     async onManualSelection(employeeId, enteredPin) {
