@@ -1,15 +1,18 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from unittest import skip
-
 from odoo.exceptions import ValidationError
 from odoo.tests import tagged
 
 from odoo.addons.stock.tests.common import TestStockCommon
 
 
+<<<<<<< 1652d8b050ae5c2483253f2fb970474bf0bf144d
 @skip('Temporary to fast merge new valuation')
 @tagged('at_install', '-post_install')  # LEGACY at_install
+||||||| d422b57ade901d871d6b43fa760e578d533830f2
+@skip('Temporary to fast merge new valuation')
+=======
+>>>>>>> cc8bf4a8db20eb6419b261311e9d7bde79a192c1
 class TestAnalytics(TestStockCommon):
 
     @classmethod
