@@ -188,7 +188,7 @@ class TestACL(TransactionCaseWithUserDemo):
         """Test access to records having restricted fields"""
         # Invalidate cache to avoid restricted value to be available
         # in the cache
-        partner = self.env['res.partner'].with_user(self.user_demo)
+        partner = self.env['test_orm.partner'].with_user(self.user_demo)
         self._set_field_groups(partner, 'email', self.TEST_GROUP)
 
         # accessing fields must no raise exceptions...
