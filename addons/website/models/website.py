@@ -1821,12 +1821,10 @@ class Website(models.CachedModel):
                 url = _norm(url)
                 pattern = query_string and '*%s*' % "*".join(query_string.split('/'))
                 if not query_string or fnmatch.fnmatch(url.lower(), pattern):
-                    page = {'loc': url, 'group': group}
                     if url in url_set:
                         continue
                     url_set.add(url)
-
-                    yield page
+                    yield {'loc': url, 'group': group}
 
     def get_website_page_ids(self):
         """

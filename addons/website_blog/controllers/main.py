@@ -177,18 +177,15 @@ class WebsiteBlog(http.Controller):
         def match(loc):
             return not qs or qs.lower() in loc.lower()
 
-        if len(blogs) > 1:
-            if match('/blog'):
-                yield {'loc': '/blog'}
-
-        # A blog landing lists its posts, so fold the latest post change into
-        # the blog's own write_date (whichever is newer).
         post_lastmod = blogs._get_sitemap_lastmod_map()
-        for b, last_write in env['blog.post']._read_group(
+        for post, last_write in env['blog.post']._read_group(
             [('blog_id', 'in', blogs.ids), ('website_published', '=', True)],
             groupby=['blog_id'], aggregates=['write_date:max'],
         ):
-            post_lastmod[b.id] = max(post_lastmod.get(b.id, b.write_date), last_write)
+            post_lastmod[post.id] = max(post_lastmod.get(post.id, post.write_date), last_write)
+
+        if len(blogs) > 1 and match('/blog'):
+            yield {'loc': '/blog', 'lastmod': max(post_lastmod.values()).date()}
 
         for blog in blogs:
             loc = f'/blog/{slug(blog)}'
@@ -241,7 +238,7 @@ class WebsiteBlog(http.Controller):
 
         return request.render("website_blog.blog_post_short", values)
 
-    @http.route(['''/blog/<model("blog.blog"):blog>/feed'''], type='http', auth="public", website=True, sitemap=True, sitemap_group="blog")
+    @http.route(['''/blog/<model("blog.blog"):blog>/feed'''], type='http', auth="public", website=True, sitemap=False)
     def blog_feed(self, blog, limit='15', **kwargs):
         v = {}
         v['blog'] = blog

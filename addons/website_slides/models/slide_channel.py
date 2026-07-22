@@ -327,8 +327,6 @@ class SlideChannel(models.Model):
             channel.slide_content_ids = channel.slide_ids - channel.slide_category_ids
 
     def _get_sitemap_lastmod_map(self):
-        # The channel page lists its member slides, so a slide edit (new lesson,
-        # renamed content) must refresh the channel's recrawl signal too.
         res = super()._get_sitemap_lastmod_map()
         for channel, last in self.env['slide.slide']._read_group(
             [('channel_id', 'in', self.ids)], groupby=['channel_id'], aggregates=['write_date:max'],

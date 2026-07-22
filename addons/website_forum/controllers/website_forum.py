@@ -66,12 +66,13 @@ class WebsiteForum(WebsiteProfile):
     # --------------------------------------------------
 
     def sitemap_forum(env, rule, qs):
-        domain = env.website.website_domain()
-        forums_count = env['forum.forum'].search_count(domain, limit=2)
-
-        if forums_count > 1:
-            if not qs or qs.lower() in '/forum':
-                yield {'loc': '/forum'}
+        forums = env['forum.forum'].search(env.website.website_domain())
+        if len(forums) > 1 and (not qs or qs.lower() in '/forum'):
+            forums_lastmod = forums._get_sitemap_lastmod_map()
+            page = {'loc': '/forum'}
+            if forums_lastmod:
+                page['lastmod'] = max(forums_lastmod.values()).date()
+            yield page
 
     @http.route(['/forum'], type='http', auth="public", website=True, sitemap=sitemap_forum, sitemap_group="forum", readonly=True, list_as_website_content=_lt("Forum"))
     def forum(self, **kwargs):
@@ -91,10 +92,15 @@ class WebsiteForum(WebsiteProfile):
         dom = sitemap_qs2dom(qs, '/forum', Forum._rec_name)
         dom &= env.website.website_domain()
         slug = env['ir.http']._slug
-        for f in Forum.search(dom):
+        forums = Forum.search(dom)
+        # Each forum page lists its posts, so date it from the most recent post
+        # (falling back to the forum's own write_date when it has none yet).
+        posts_lastmod = dict(env['forum.post']._read_group(
+            dom, groupby=['forum_id'], aggregates=['write_date:max']))
+        for f in forums:
             loc = f'/forum/{slug(f)}'
             if not qs or qs.lower() in loc:
-                yield {'loc': loc}
+                yield {'loc': loc, 'lastmod': (posts_lastmod.get(f) or f.write_date).date()}
 
     def _get_forum_post_search_options(
         self, forum=None, tag=None, filters=None, my=None,

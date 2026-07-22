@@ -17,7 +17,12 @@ class WebsiteHrRecruitment(WebsiteForm):
 
     def sitemap_jobs(env, rule, qs):
         if not qs or qs.lower() in '/jobs':
-            yield {'loc': '/jobs'}
+            jobs = env['hr.job'].search([('is_published', '=', True)])
+            jobs_lastmod = jobs._get_sitemap_lastmod_map()
+            page = {'loc': '/jobs'}
+            if jobs_lastmod:
+                page['lastmod'] = max(jobs_lastmod.values()).date()
+            yield page
 
     @http.route([
         '/jobs',
@@ -191,7 +196,16 @@ class WebsiteHrRecruitment(WebsiteForm):
             'main_object': job,
         })
 
-    @http.route('''/jobs/apply/<model("hr.job"):job>''', type='http', auth="public", website=True, sitemap=True, sitemap_group="jobs")
+    def sitemap_jobs_apply(env, rule, qs):
+        slug = env['ir.http']._slug
+        jobs = env['hr.job'].search([('is_published', '=', True)])
+        jobs_lastmod = jobs._get_sitemap_lastmod_map()
+        for job in jobs:
+            loc = f'/jobs/apply/{slug(job)}'
+            if not qs or qs.lower() in loc:
+                yield {'loc': loc, 'lastmod': jobs_lastmod[job.id].date()}
+
+    @http.route('''/jobs/apply/<model("hr.job"):job>''', type='http', auth="public", website=True, sitemap=sitemap_jobs_apply, sitemap_group="jobs")
     def jobs_apply(self, job, **kwargs):
         error = {}
         default = {}
