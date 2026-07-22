@@ -3,7 +3,12 @@ import { uniqueId } from "@web/core/utils/functions";
 import { isRemovable } from "./remove_plugin";
 import { getElementsWithOption, isElementInViewport } from "@html_builder/utils/utils";
 import { OptionsContainer } from "@html_builder/sidebar/option_container";
+<<<<<<< e1d5774eec38a64c69df9dfb08a85ddeca08173d
 import { shouldEditableMediaBeEditable } from "@html_builder/utils/utils_css";
+||||||| 01ed88050e810901b3e29aa3f216683ca035c60d
+=======
+import { scrollTo } from "@html_builder/utils/scrolling";
+>>>>>>> 36741a7377e3353516ccc7cfb59e8c4c068b8fee
 
 /** @typedef {import("@html_builder/core/utils").BaseOptionComponent} BaseOptionComponent */
 /** @typedef {import("@odoo/owl").Component} Component */
@@ -496,8 +501,7 @@ export class BuilderOptionsPlugin extends Plugin {
                 this.updateContainers(targetEl, { forceUpdate: true });
                 // Scroll to the target if not visible.
                 if (!isElementInViewport(targetEl)) {
-                    // Firefox mis-scrolls with block "center" on tall snippets; keep "start".
-                    targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+                    scrollTo(targetEl);
                 }
             } else {
                 this.deactivateContainers();
