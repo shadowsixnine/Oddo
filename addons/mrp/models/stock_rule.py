@@ -120,6 +120,7 @@ class StockRule(models.Model):
 
         for company_id in new_productions_values_by_company:
             productions_vals_list = new_productions_values_by_company[company_id]['values']
+<<<<<<< 15399775b9007778c5e45e7730edc829c9bf79f6
             # Create the MO using the current logged-in user if the replenishment is triggered manually.
             # Otherwise, fallback to SUPERUSER_ID (e.g., MO generated from sales orders).
             user_id = (self.env.context.get('manual_replenishment') and self.env.uid) or SUPERUSER_ID
@@ -127,6 +128,17 @@ class StockRule(models.Model):
             for mo in productions:
                 if self._should_auto_confirm_procurement_mo(mo):
                     mo.action_confirm()
+||||||| 499420f7062ab467ff6f50b30c547e54c35ae1e9
+            # create the MO as SUPERUSER because the current user may not have the rights to do it (mto product launched by a sale for example)
+            productions = self.env['mrp.production'].with_user(SUPERUSER_ID).sudo().with_company(company_id).create(productions_vals_list)
+            for mo in productions:
+                if self._should_auto_confirm_procurement_mo(mo):
+                    mo.action_confirm()
+=======
+            # create the MO as SUPERUSER because the current user may not have the rights to do it (mto product launched by a sale for example)
+            productions = self.env['mrp.production'].with_user(SUPERUSER_ID).sudo().with_company(company_id).create(productions_vals_list)
+            productions.filtered(self._should_auto_confirm_procurement_mo).action_confirm()
+>>>>>>> dd6ee071f949752d31497d9f975ba7fc41ebcd98
             productions._post_run_manufacture(new_productions_values_by_company[company_id]['procurements'])
         return True
 
