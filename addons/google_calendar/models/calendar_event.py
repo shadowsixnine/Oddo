@@ -413,4 +413,6 @@ class CalendarEvent(models.Model):
 
     def _should_be_synced(self):
         self.ensure_one()
-        return self.user_can_edit
+        if self.calendar_id and not self.calendar_id.google_sync_enabled:
+            return False
+        return self.need_sync and self.user_can_edit
