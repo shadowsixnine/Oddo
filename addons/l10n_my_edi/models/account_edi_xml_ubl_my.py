@@ -138,13 +138,15 @@ class AccountEdiXmlUBLMyInvoisMY(models.AbstractModel):
         ]
         vals['vals']['accounting_customer_party_vals']['party_vals']['party_identification_vals'] = customer_identification_vals
 
+        prepaid_amount = self._l10n_my_edi_get_prepaid_amount(invoice)
         vals['vals'].update({
             'prepaid_payment_vals': {
                 'currency': invoice.currency_id,
                 'currency_dp': self._get_currency_decimal_places(invoice.currency_id),
-                'amount': invoice.amount_total - invoice.amount_residual,
+                'amount': prepaid_amount,
             },
         })
+        vals['vals']['monetary_total_vals']['payable_amount'] = invoice.amount_total - prepaid_amount
 
         # Debit/Credit note original invoice ref.
         # Applies to credit notes, debit notes, refunds for both invoices and self-billed invoices.
@@ -175,6 +177,26 @@ class AccountEdiXmlUBLMyInvoisMY(models.AbstractModel):
             vals['vals']['prepaid_payment_vals']['amount'] = 0
 
         return vals
+
+    def _l10n_my_edi_get_prepaid_amount(self, invoice):
+        """ Compute the amount of the invoice that was genuinely paid in advance.
+
+        LHDN only recognizes a reconciled payment as a deposit/prepayment if it was made strictly before the
+        invoice date; a payment made on or after the invoice date is a regular settlement, not a prepayment.
+        Additionally, LHDN never accepts a PayableAmount of 0, so a 100% advance payment must not be reported
+        as a prepayment either: in that case, the full invoice amount is reported as payable instead.
+        """
+        if not invoice.invoice_date:
+            return 0.0
+
+        prepaid_amount = sum(
+            partial['amount']
+            for partial in invoice._get_all_reconciled_invoice_partials()
+            if partial['aml'].date and partial['aml'].date < invoice.invoice_date
+        )
+        if invoice.currency_id.compare_amounts(prepaid_amount, invoice.amount_total) >= 0:
+            return 0.0
+        return prepaid_amount
 
     def _decode_myinvois_attachment(self, attachment):
         """ Extract data from MyInvois xml. """
