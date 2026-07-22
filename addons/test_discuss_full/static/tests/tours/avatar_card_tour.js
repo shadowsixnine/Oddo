@@ -1,22 +1,6 @@
 import { registry } from "@web/core/registry";
-import { patch } from "@web/core/utils/patch";
 
-function mockDate() {
-    const _now = new Date("2024-06-12T08:00:00").getTime();
-    class MockDate extends Date {
-        static now() {
-            return _now;
-        }
-    }
-    return patch(window, { Date: MockDate });
-}
 const steps = [
-    {
-        trigger: "body",
-        run: () => {
-            mockDate();
-        },
-    },
     {
         content: "Open the avatar card popover",
         trigger: ".o-mail-Message-avatar",
