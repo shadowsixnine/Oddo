@@ -140,11 +140,19 @@ class ResCompany(models.Model):
             periods.append('monthly')
         domain = Domain([
             ('inventory_period', 'in', periods),
-            ('inventory_valuation', '!=', 'real_time'),
         ])
         companies = self.env['res.company'].search(domain)
         for company in companies:
+<<<<<<< 08712436656aa3be7c0950cc47304199fbf56169
             company.action_close_stock_valuation(auto_post=True)
+||||||| cd28e87f22c0fd56e84fcbea7503142dc9f2aa4f
+            company.with_context(closing_cron=True).action_close_stock_valuation(auto_post=True)
+=======
+            try:
+                company.with_context(closing_cron=True).action_close_stock_valuation(auto_post=True)
+            except UserError:
+                continue
+>>>>>>> 45e7cbb46c74c1c674a7aa26362c74efe3d01ee8
 
     def _get_valuation_product_domain(self):
         return [('is_storable', '=', True)]
