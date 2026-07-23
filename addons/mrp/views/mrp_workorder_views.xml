@@ -377,7 +377,13 @@
                     <group>
                         <field name="product_id" readonly="1"/>
                         <field name="production_id" force_save="1"/>
+<<<<<<< 1396c3e21977e8db08d93e36aabca917ebd7c2ad
                         <field name="production_lot_producing_id" widget="many2many_tags" readonly="production_state in ('draft', 'cancel')" invisible="product_tracking in ('none', False)"/>
+||||||| b2414e539f189fe58d68f8f822d81b9b48428cb3
+                        <field name="production_lot_producing_id" widget="many2many_tags" readonly="production_state in ('draft', 'cancel') or state in ('cancel', 'done')" invisible="product_tracking in ('none', False)"/>
+=======
+                        <field name="production_lot_producing_id" widget="many2many_tags" readonly="1" invisible="product_tracking in ('none', False)"/>
+>>>>>>> 0002c2dc01150814ce2e0898166acf0caf018c2b
                         <label for="qty_produced"  class="d-touch-none"/>
                         <div class="o_row g-0 d-flex" name="qty">
                             <div class="o_row flex-grow-1">
