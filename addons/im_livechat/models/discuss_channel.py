@@ -97,6 +97,7 @@ class DiscussChannel(models.Model):
         "mail.guest",
         string="Customers (Guests)",
         compute="_compute_livechat_customer_guest_ids",
+        search="_search_livechat_customer_guest_ids"
     )
     livechat_agent_requesting_help_history = fields.Many2one(
         "im_livechat.channel.member.history",
@@ -410,6 +411,17 @@ class DiscussChannel(models.Model):
             channel.livechat_customer_guest_ids = (
                 channel.livechat_customer_history_ids.guest_id
             )
+
+    def _search_livechat_customer_guest_ids(self, operator, value):
+        if operator != "in":
+            return NotImplemented
+        customer_history_query = self.env["im_livechat.channel.member.history"]._search(
+            [
+                ("livechat_member_type", "=", "visitor"),
+                ("guest_id", "in", value),
+            ],
+        )
+        return [("id", "in", customer_history_query.subselect("channel_id"))]
 
     @api.depends("livechat_agent_history_ids")
     def _compute_livechat_agent_requesting_help_history(self):
@@ -739,7 +751,28 @@ class DiscussChannel(models.Model):
         return Markup("").join(parts)
 
     def _store_livechat_extra_fields(self, res: Store.FieldList):
-        pass
+        res.many(
+            "visitor_recent_channel_ids",
+            "_store_channel_fields",
+            value=lambda c: c._get_visitor_recent_channels(),
+            predicate=is_livechat_channel,
+        )
+
+    def _get_visitor_recent_channels_visitor_domain(self):
+        return (
+            Domain("livechat_customer_guest_ids", "in", self.livechat_customer_guest_ids.ids)
+            | Domain("livechat_customer_partner_ids", "in", self.livechat_customer_partner_ids.ids)
+        )
+
+    def _get_visitor_recent_channels_domain(self):
+        return (
+            self._get_visitor_recent_channels_visitor_domain()
+            & Domain("create_date", ">=", "today -7d")
+        )
+
+    def _get_visitor_recent_channels(self):
+        domain = self._get_visitor_recent_channels_domain()
+        return self.env["discuss.channel"].search(domain, limit=5, order="id DESC")
 
     def _apply_livechat_feedback(self, rate, reason=None):
         """Post customer feedback and apply its rating to the live chat session.
