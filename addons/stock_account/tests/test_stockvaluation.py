@@ -2246,6 +2246,59 @@ class TestStockValuation(TestStockValuationCommon):
         self.assertEqual(product.with_context(to_date=Datetime.to_string(now)).total_value, 300)
         self.assertEqual(product.with_context(to_date=Datetime.to_string(now)).avg_cost, 15)
 
+    def test_avco_at_date_seed_matches_valued_move_basis(self):
+        """AVCO at-date stays consistent when putaway rewrites a move header (view→internal)."""
+        product = self.product_avco
+        bin_a = self.env['stock.location'].create({
+            'name': 'BIN-A',
+            'location_id': self.stock_location.id,
+            'usage': 'internal',
+        })
+        bin_b = self.env['stock.location'].create({
+            'name': 'BIN-B',
+            'location_id': self.stock_location.id,
+            'usage': 'internal',
+        })
+
+        seed_date = Datetime.now() - timedelta(days=5)
+        with freeze_time(seed_date):
+            product.standard_price = 100
+
+        with freeze_time(seed_date + timedelta(days=1)):
+            self._make_in_move(product, 10, unit_cost=100, location_dest_id=bin_a.id)
+
+        after_in = seed_date + timedelta(days=1, hours=12)
+        product_after_in = product._with_valuation_context().with_context(to_date=after_in)
+        self.assertEqual(product_after_in.qty_available, 10)
+        self.assertEqual(product_after_in.total_value, 1000)
+        self.assertEqual(product_after_in.avg_cost, 100)
+
+        with freeze_time(seed_date + timedelta(days=2)):
+            internal = self.env['stock.move'].create({
+                'product_id': product.id,
+                'product_uom': product.uom_id.id,
+                'product_uom_qty': 9,
+                'location_id': bin_a.id,
+                'location_dest_id': bin_b.id,
+            })
+            internal._action_confirm()
+            internal._action_assign()
+            internal.move_line_ids.quantity = 9
+            internal.picked = True
+            internal._action_done()
+            # Header becomes view -> internal; lines stay internal -> internal
+            internal.location_id = self.warehouse.view_location_id
+
+        self.assertFalse(internal.is_in)
+        self.assertFalse(internal.is_out)
+
+        after_putaway = seed_date + timedelta(days=2, hours=12)
+        for to_date in (after_putaway, Datetime.now()):
+            product_at_date = product._with_valuation_context().with_context(to_date=to_date)
+            self.assertEqual(product_at_date.qty_available, 10)
+            self.assertEqual(product_at_date.total_value, 1000)
+            self.assertEqual(product_at_date.avg_cost, 100)
+
     def test_forecast_report_value(self):
         """ Create a SVL for two companies using different currency, and open
         the forecast report. Checks the forecast report use the good currency to

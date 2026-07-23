@@ -197,9 +197,6 @@ class ProductProduct(models.Model):
                 domain_move_out += [('move_line_ids.owner_id', '=', False)]
         if package_id is not None:
             domain_quant += [('package_id', '=', package_id)]
-        if dates_in_the_past:
-            domain_move_in_done = list(domain_move_in)
-            domain_move_out_done = list(domain_move_out)
         if from_date:
             date_date_expected_domain_from = [('date', '>=', from_date)]
             domain_move_in += date_date_expected_domain_from
@@ -220,18 +217,38 @@ class ProductProduct(models.Model):
             max_date = self.env.context['to_date'] if self.env.context.get('to_date') and self.env.context.get('fresh_qty_forecast') else self.env.context['with_expiration']
             domain_quant += [('removal_date', '<=', max_date)]
             expired_unreserved_quants_res = {product.id: quantity - reserved_quantity for product, quantity, reserved_quantity in Quant._read_group(domain_quant, ['product_id'], ['quantity:sum', 'reserved_quantity:sum'])}
-        moves_in_res_past = defaultdict(float)
-        moves_out_res_past = defaultdict(float)
+        moves_in_res_past = {}
+        moves_out_res_past = {}
         if dates_in_the_past:
-            # Calculate the moves that were done before now to calculate back in time (as most questions will be recent ones)
-            domain_move_in_done = [('state', '=', 'done'), ('date', '>', to_date)] + domain_move_in_done
-            domain_move_out_done = [('state', '=', 'done'), ('date', '>', to_date)] + domain_move_out_done
-            groupby = ['product_id', 'product_uom']
-            for product, uom, quantity in Move._read_group(domain_move_in_done, groupby, ['quantity:sum']):
-                moves_in_res_past[product.id] += uom._compute_quantity(quantity, product.uom_id)
-
-            for product, uom, quantity in Move._read_group(domain_move_out_done, groupby, ['quantity:sum']):
-                moves_out_res_past[product.id] += uom._compute_quantity(quantity, product.uom_id)
+            # Roll back with move lines (same basis as stock.lot). Move headers can disagree after
+            # putaway rewrites location_id while lines stay internal→internal.
+            # skip_in_progress: location_final_id exists on moves only, not on move lines.
+            _, domain_ml_in_loc, domain_ml_out_loc = self.with_context(skip_in_progress=True)._get_domain_locations()
+            MoveLine = self.env['stock.move.line'].with_context(active_test=False)
+            domain_ml_done = Domain([
+                ('product_id', 'in', self.ids),
+                ('state', '=', 'done'),
+                ('move_id.date', '>', to_date),
+            ])
+            if lot_id is not None:
+                domain_ml_done &= Domain('lot_id', '=', lot_id)
+            if owner_id is not None:
+                domain_ml_done &= Domain('owner_id', '=', owner_id)
+            if 'owners' in self.env.context:
+                owners = self.env.context['owners']
+                domain_ml_done &= Domain('owner_id', 'in', owners) if owners else Domain('owner_id', '=', False)
+            moves_in_res_past = {
+                product.id: qty
+                for product, qty in MoveLine._read_group(
+                    domain_ml_done & domain_ml_in_loc, ['product_id'], ['quantity_product_uom:sum'],
+                )
+            }
+            moves_out_res_past = {
+                product.id: qty
+                for product, qty in MoveLine._read_group(
+                    domain_ml_done & domain_ml_out_loc, ['product_id'], ['quantity_product_uom:sum'],
+                )
+            }
 
         res = dict()
         for product in self.with_context(prefetch_fields=False):
