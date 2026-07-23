@@ -11,8 +11,8 @@ class TestMailMail(MassMailCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.env['ir.config_parameter'].sudo().set_param("mass_mailing.cancelled_mails_months_limit", 6)
-        cls.env['ir.config_parameter'].sudo().set_param("mail.mail.force.send.limit", 1)  # use queue, no force_send for mass mailings here
+        cls.env['ir.config_parameter'].sudo().set_int("mass_mailing.cancelled_mails_months_limit", 6)
+        cls.env['ir.config_parameter'].sudo().set_int("mail.mail.force.send.limit", 1)  # use queue, no force_send for mass mailings here
 
         cls.mail_template = cls.env['mail.template'].create({
             'body_html': 'Test Mass Composer',
@@ -66,7 +66,6 @@ class TestMailMail(MassMailCommon):
             'body_html': 'How is your GC going ?',
             'mailing_domain': [('id', 'in', partners.ids)],
             'mailing_model_id': self.env['ir.model']._get('res.partner').id,
-            'name': 'Test GC',
             'reply_to_mode': 'new',
             'subject': 'Test GC',
             'user_id': self.user_marketing.id,
