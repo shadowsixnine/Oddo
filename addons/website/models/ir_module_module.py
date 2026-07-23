@@ -529,7 +529,7 @@ class IrModuleModule(models.Model):
                 generic_arch_db = StoredTranslations(generic_arch_db)
                 specific_arch_db = StoredTranslations(specific_arch_db)
                 # extract {lang: {src_term: translated_term}} from the generic view
-                term_updates = generic_arch_db.extract_term_translations(env_en, field, 'en_US', langs=langs_update)
+                term_updates = generic_arch_db.extract_term_translations(env_en, field, 'en_US', target_langs=langs_update)
                 new_specific_arch_db = specific_arch_db.translated(
                     env_en, field, 'en_US', term_updates, overwrite=overwrite,
                     delay_translations=True,

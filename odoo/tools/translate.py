@@ -813,39 +813,47 @@ class StoredTranslations(dict):
                 valid_self[lang] = translation
         return valid_self
 
-    def extract_term_translations(self, env: Environment, field: Field, source_lang: str, langs: set[str] | None = None) -> dict[str, dict[str, str]]:
-        """ Parse the terms from the stored translations.
+    def extract_term_translations(self, env: Environment, field: Field, source_lang: str, target_langs: set[str] | None = None, *, include_identical: bool = False) -> dict[str, dict[str, str]]:
+        """ Extract per-language term mappings from stored model_terms translations.
 
-        :param env: the Odoo environment
-        :param field: the translated field
+        :param env: Odoo environment
+        :param field: A model_terms translated field (``callable(field.translate)``).
         :param source_lang: Language of the source terms to extract against
-        :param langs: if provided, restrict output to these language codes
-        :return: the terms mapping {lang: {src_term: translated_term}}
+        :param target_langs: if provided, restrict output to these language codes
+        :param include_identical: if True, also keep terms where translated_term == source_term
+        :return: the terms mapping for each target language {lang: {src_term: translated_term}}
         """
         assert callable(field.translate)
         valid_self = self._validate(env, field, check_structure=False, auto_fix=True)
         if not valid_self:
             return {}
 
-        src_value = valid_self['_' + source_lang]
+        source_value = valid_self['_' + source_lang]
 
-        lang_values = {
-            k: valid_self['_' + k]
-            for k in valid_self
-            if not k.startswith('_') and k != source_lang and (langs is None or k in langs)
+        target_lang_values = {
+            lang: value
+            for lang in valid_self
+            if not lang.startswith('_')
+            and lang != source_lang and (target_langs is None or lang in target_langs)
+            and (value := valid_self['_' + lang]) != source_value
         }
-        if not lang_values:
-            assert source_lang == 'en_US'
+        if not target_lang_values and not include_identical:
             return {}
 
         # {source_term: {lang: translated_term}}
-        translation_dictionary = field.get_translation_dictionary(src_value, lang_values)
+        translation_dictionary = field.get_translation_dictionary(source_value, target_lang_values)
 
         # Invert to {lang: {source_term: translated_term}}
-        result: dict[str, dict[str, str]] = {lang: {} for lang in lang_values}
-        for src_term, lang2term in translation_dictionary.items():
+        result: dict[str, dict[str, str]] = {}
+        for source_term, lang2term in translation_dictionary.items():
             for lang, translated_term in lang2term.items():
-                result[lang][src_term] = translated_term
+                if include_identical or source_term != translated_term:
+                    result[lang][source_term] = translated_term
+
+        if include_identical:
+            for lang in env['res.lang']._get_active_by('code'):
+                if lang not in result:
+                    result[lang] = {source_term: source_term for source_term in translation_dictionary}
 
         return result
 
