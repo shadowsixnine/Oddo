@@ -6,7 +6,7 @@ import {
     computed,
     onMounted,
     onWillUnmount,
-    props,
+    useProps,
     signal,
     t,
     useListener,
@@ -31,7 +31,7 @@ export class Discuss extends Component {
     setup() {
         super.setup();
         this.store = useService("mail.store");
-        this.props = props({
+        this.props = useProps({
             hasSidebar: t.boolean().optional(true),
             thread: t.instanceOf(this.store["mail.thread"].Class).optional(),
         });

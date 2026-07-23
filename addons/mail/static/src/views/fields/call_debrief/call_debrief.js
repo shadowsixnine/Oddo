@@ -1,7 +1,7 @@
 import {
     Component,
     onWillUnmount,
-    props,
+    useProps,
     proxy,
     signal,
     t,
@@ -25,7 +25,7 @@ export class CallDebrief extends Component {
 
     setup() {
         super.setup();
-        this.props = props({
+        this.props = useProps({
             ...standardFieldProps,
             // The name of the field on the record that stores the call's start datetime.
             callStartDateField: t.string(),
