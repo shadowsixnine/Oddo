@@ -132,6 +132,7 @@ export class TablePlugin extends Plugin {
         ),
 
         /** Handlers */
+<<<<<<< 8e8724b8e7dc3a8734b4c2dbfc6982587eaeab45
         on_selectionchange_handlers: withSequence(5, this.updateSelectionTable.bind(this)),
         on_will_break_line_handlers: this.resetTableSelection.bind(this),
         on_will_split_block_handlers: this.resetTableSelection.bind(this),
@@ -150,6 +151,21 @@ export class TablePlugin extends Plugin {
         on_redone_handlers: () => {
             delete this.tableGridMap;
         },
+||||||| 1c5b422dbd21a29ae26a42bedd384efd2a6a051c
+        selectionchange_handlers: withSequence(5, this.updateSelectionTable.bind(this)),
+        clipboard_content_processors: this.processContentForClipboard.bind(this),
+        clean_for_save_handlers: ({ root }) => this.deselectTable(root),
+        before_line_break_handlers: this.resetTableSelection.bind(this),
+        before_split_block_handlers: this.resetTableSelection.bind(this),
+        before_insert_processors: this.handleTableInsert.bind(this),
+=======
+        selectionchange_handlers: withSequence(5, this.updateSelectionTable.bind(this)),
+        clipboard_content_processors: this.processContentForClipboard.bind(this),
+        clean_for_save_handlers: ({ root }) => this.deselectTable(root),
+        before_line_break_handlers: this.resetTableSelection.bind(this),
+        before_split_block_handlers: this.resetTableSelection.bind(this),
+        before_insert_processors: this.normalizeTableStructure.bind(this),
+>>>>>>> ff04c5b3745c3eef8ffec08901270f95055d1279
 
         /** Overrides */
         tab_overrides: withSequence(20, this.handleTab.bind(this)),
@@ -219,6 +235,7 @@ export class TablePlugin extends Plugin {
         this.onMousemove = this.onMousemove.bind(this);
     }
 
+<<<<<<< 8e8724b8e7dc3a8734b4c2dbfc6982587eaeab45
     handlePasteTableIntoExistingTable(selection, clipboardRoot) {
         // Clipboard must contain exactly one table.
         const sourceTable = clipboardRoot.firstChild;
@@ -299,6 +316,22 @@ export class TablePlugin extends Plugin {
                     targetCell.style.backgroundImage = backgroundImage;
                 } else {
                     removeStyle(targetCell, "background-image");
+||||||| 1c5b422dbd21a29ae26a42bedd384efd2a6a051c
+        // Move table width and margin to tbody to prevent scrollbars on the editable.
+        this.editable.querySelectorAll("table").forEach((table) => {
+            const tBody = table.tBodies[0];
+            for (const property of ["width", "marginLeft"]) {
+                if (table.style[property]) {
+                    tBody.style[property] = table.style[property];
+=======
+        this.normalizeTableStructure(this.editable);
+        // Move table width and margin to tbody to prevent scrollbars on the editable.
+        this.editable.querySelectorAll("table").forEach((table) => {
+            const tBody = table.tBodies[0];
+            for (const property of ["width", "marginLeft"]) {
+                if (table.style[property]) {
+                    tBody.style[property] = table.style[property];
+>>>>>>> ff04c5b3745c3eef8ffec08901270f95055d1279
                 }
             }
         }
@@ -1818,25 +1851,43 @@ export class TablePlugin extends Plugin {
         });
     }
 
-    handleTableInsert(insertContainer) {
-        const theads = insertContainer.querySelectorAll("THEAD");
-        for (const thead of theads) {
-            const tbody = thead.nextElementSibling;
-            if (tbody) {
-                const thChildren = thead.querySelectorAll("TH");
-                thChildren.forEach((element) => {
-                    element.classList.add("o_table_header");
-                });
-                // If a <tbody> already exists, move all rows from
-                // <thead> into the start of <tbody>.
-                tbody.prepend(...thead.children);
-                thead.remove();
-            } else {
-                // Otherwise, replace the <thead> with <tbody>
-                this.dependencies.dom.setTagName(thead, "TBODY");
+    /**
+     * Normalize the structure of all tables contained in `container`.
+     *
+     * Ensures every table has a `<tbody>` and merges or converts `<thead>`
+     * elements when necessary. Table operations rely on the presence of a
+     * `<tbody>`, so every table must contain one.
+     *
+     * @param {HTMLElement | DocumentFragment} container
+     * @returns {HTMLElement | DocumentFragment}
+     */
+    normalizeTableStructure(container) {
+        container.querySelectorAll("table").forEach((table) => {
+            let tbody = table.tBodies[0];
+            const thead = table.tHead;
+
+            if (thead) {
+                const thChildren = thead.querySelectorAll("th");
+                thChildren.forEach((th) => th.classList.add("o_table_header"));
+
+                if (tbody) {
+                    // If a <tbody> already exists, move all rows from
+                    // <thead> into the start of <tbody>.
+                    tbody.prepend(...thead.rows);
+                    thead.remove();
+                } else {
+                    // Otherwise, replace the <thead> with <tbody>
+                    tbody = this.dependencies.dom.setTagName(thead, "TBODY");
+                }
             }
-        }
-        return insertContainer;
+
+            if (!tbody) {
+                tbody = table.ownerDocument.createElement("tbody");
+                tbody.innerHTML = `<tr><td><div class="o-paragraph"><br></div></td></tr>`;
+                table.append(tbody);
+            }
+        });
+        return container;
     }
 
     /**
