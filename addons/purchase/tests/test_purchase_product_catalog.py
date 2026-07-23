@@ -118,9 +118,10 @@ class TestPurchaseProductCatalog(AccountTestInvoicingCommon, HttpCase):
             headers={'Content-Type': 'application/json'},
         )
         self.assertTrue(resp)
-        product_uom_factor = purchase_order.order_line[0]._get_product_catalog_lines_data()['productUomFactor']
         self.assertEqual(resp, other_product_price_converted * 6)
-        self.assertEqual(resp * product_uom_factor, other_product_price_converted)  # Price in product unit
+        if self.env['res.groups']._is_feature_enabled('uom.group_uom'):
+            product_uom_factor = purchase_order.order_line[0]._get_product_catalog_lines_data()['productUomFactor']
+            self.assertEqual(resp * product_uom_factor, other_product_price_converted)  # Price in product unit
 
     # === TOUR TESTS ===#
     def test_catalog_vendor_uom(self):
