@@ -234,10 +234,10 @@ export class DomPlugin extends Plugin {
             container.textContent = content;
         } else {
             if (content.nodeType === Node.ELEMENT_NODE) {
-                this.processThrough("normalize_processors", content);
+                this.normalizeDom(content);
             } else {
                 for (const child of children(content)) {
-                    this.processThrough("normalize_processors", child);
+                    this.normalizeDom(child);
                 }
             }
             container.replaceChildren(content);

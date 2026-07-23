@@ -44,6 +44,8 @@ export class Plugin {
         this.processThrough = context.processThrough;
         /** @type { EditorContext['checkPredicates'] } **/
         this.checkPredicates = context.checkPredicates;
+        /** @type { EditorContext['normalizeDom'] } **/
+        this.normalizeDom = context.normalizeDom;
 
         this._cleanups = [];
         this.isDestroyed = false;

@@ -53,6 +53,7 @@ import { hasTouch } from "@web/core/browser/feature_detection";
  * @property { Editor['delegateTo'] } delegateTo
  * @property { Editor['processThrough'] } processThrough
  * @property { Editor['checkPredicates'] } checkPredicates
+ * @property { Editor['normalizeDom'] } normalizeDom
  */
 
 /**
@@ -61,9 +62,9 @@ import { hasTouch } from "@web/core/browser/feature_detection";
  */
 
 /**
- * Clean up DOM before taking into account for next history commit remaining in
- * edit mode
  * @typedef {((root: EditorContext["editable"] | HTMLElement) => EditorContext["editable"] | HTMLElement)[]} normalize_processors
+ * @typedef {((root: HTMLElement) => void)[]} on_will_normalize_handlers
+ * @typedef {((root: HTMLElement) => void)[]} on_normalized_handlers
  */
 
 /**
@@ -208,7 +209,7 @@ export class Editor {
         for (const plugin of this.plugins) {
             plugin.setup();
         }
-        this.processThrough("normalize_processors", this.editable);
+        this.normalizeDom(this.editable);
         this.trigger("on_editor_started_handlers");
     }
 
@@ -277,6 +278,7 @@ export class Editor {
             delegateTo: this.delegateTo.bind(this),
             processThrough: this.processThrough.bind(this),
             checkPredicates: this.checkPredicates.bind(this),
+            normalizeDom: this.normalizeDom.bind(this),
         };
     }
 
@@ -439,6 +441,18 @@ export class Editor {
             .map((predicate) => predicate(...args))
             .filter((result) => result !== undefined);
         return results.length ? results.every(Boolean) : undefined;
+    }
+
+    /**
+     * Normalize the contents of the given root element (or the editable if none
+     * was given).
+     *
+     * @param {HTMLElement} [root = this.editable]
+     */
+    normalizeDom(root = this.editable) {
+        this.trigger("on_will_normalize_handlers", root);
+        this.processThrough("normalize_processors", root);
+        this.trigger("on_normalized_handlers", root);
     }
 
     getContent() {
