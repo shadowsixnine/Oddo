@@ -10,6 +10,7 @@ import {
 } from "@web/../tests/web_test_helpers";
 
 import { MainComponentsContainer } from "@web/core/main_components_container";
+import { OverlayPlugin } from "@web/core/overlay/overlay_plugin";
 
 test("simple case", async () => {
     await mountWithCleanup(MainComponentsContainer);
@@ -22,7 +23,7 @@ test("simple case", async () => {
         static props = ["*"];
     }
 
-    const remove = getService("overlay").add(MyComp, {});
+    const remove = getService(OverlayPlugin).add(MyComp, {});
     await animationFrame();
     expect(".o-overlay-container .overlayed").toHaveCount(1);
 
@@ -46,7 +47,7 @@ test("shadow DOM overlays are visible when registered before main component is m
 
     assignTestEnv({ rootId: "my-root-id" });
     await makeTestApp();
-    getService("overlay").add(MyComp, {}, { rootId: "my-root-id" });
+    getService(OverlayPlugin).add(MyComp, {}, { rootId: "my-root-id" });
     await mountWithCleanup(MainComponentsContainer, {
         target: root.shadowRoot,
     });
@@ -63,7 +64,7 @@ test("onRemove callback", async () => {
     }
 
     const onRemove = () => expect.step("onRemove");
-    const remove = getService("overlay").add(MyComp, {}, { onRemove });
+    const remove = getService(OverlayPlugin).add(MyComp, {}, { onRemove });
 
     expect.verifySteps([]);
     remove();
@@ -79,9 +80,9 @@ test("multiple overlays", async () => {
         static props = ["*"];
     }
 
-    const remove1 = getService("overlay").add(MyComp, { className: "o1" });
-    const remove2 = getService("overlay").add(MyComp, { className: "o2" });
-    const remove3 = getService("overlay").add(MyComp, { className: "o3" });
+    const remove1 = getService(OverlayPlugin).add(MyComp, { className: "o1" });
+    const remove2 = getService(OverlayPlugin).add(MyComp, { className: "o2" });
+    const remove3 = getService(OverlayPlugin).add(MyComp, { className: "o3" });
     await animationFrame();
     expect(".overlayed").toHaveCount(3);
     expect(".o-overlay-container :nth-child(1) .overlayed").toHaveClass("o1");
@@ -113,9 +114,9 @@ test("sequence", async () => {
         static props = ["*"];
     }
 
-    const remove1 = getService("overlay").add(MyComp, { className: "o1" }, { sequence: 50 });
-    const remove2 = getService("overlay").add(MyComp, { className: "o2" }, { sequence: 60 });
-    const remove3 = getService("overlay").add(MyComp, { className: "o3" }, { sequence: 40 });
+    const remove1 = getService(OverlayPlugin).add(MyComp, { className: "o1" }, { sequence: 50 });
+    const remove2 = getService(OverlayPlugin).add(MyComp, { className: "o2" }, { sequence: 60 });
+    const remove3 = getService(OverlayPlugin).add(MyComp, { className: "o3" }, { sequence: 40 });
     await animationFrame();
     expect(".overlayed").toHaveCount(3);
     expect(".o-overlay-container :nth-child(1) .overlayed").toHaveClass("o3");
@@ -154,7 +155,7 @@ test("allow env as option", async () => {
         }
     }
 
-    getService("overlay").add(MyComp, {}, { env: { A: "foo", B: "bar" } });
+    getService(OverlayPlugin).add(MyComp, {}, { env: { A: "foo", B: "bar" } });
     await animationFrame();
 
     expect(".o-overlay-container li:nth-child(1)").toHaveText("A=blip");
