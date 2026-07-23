@@ -1,8 +1,9 @@
-import { useExternalListener, useRef } from "@web/owl2/utils";
+import { useExternalListener } from "@web/owl2/utils";
 import { getSnippetName, useOptionsSubEnv } from "@html_builder/utils/utils";
 import { asyncComputed, onWillStart, props, signal, t, useListener } from "@odoo/owl";
 import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
+import { resolveRefEl } from "@web/core/utils/ref_utils";
 import { useOperation } from "../core/operation_plugin";
 import { BaseOptionComponent } from "../core/base_option_component";
 import { useApplyVisibility, useGetItemValue, useVisibilityObserver } from "../core/utils";
@@ -29,6 +30,7 @@ export class OptionsContainer extends BaseOptionComponent {
     });
     rootRef = signal(null);
     contentRef = signal(null);
+    titleRef = signal(null);
 
     setup() {
         useOptionsSubEnv(() => [this.props.editingElement]);
@@ -38,7 +40,6 @@ export class OptionsContainer extends BaseOptionComponent {
         this.getItemValue = useGetItemValue();
         useVisibilityObserver(this.contentRef, useApplyVisibility(this.rootRef));
 
-        this.titleRef = useRef("title");
         useListener(browser, "focusin", this.updateOverlayPreview.bind(this));
         useListener(browser, "pointermove", this.updateOverlayPreview.bind(this));
         useExternalListener(this.document, "pointermove", this.updateOverlayPreview);
@@ -88,7 +89,7 @@ export class OptionsContainer extends BaseOptionComponent {
 
     updateTitleTooltip(ev) {
         if (!ev.currentTarget.dataset.tooltip) {
-            const titleEl = this.titleRef.el;
+            const titleEl = resolveRefEl(this.titleRef);
             if (titleEl.offsetWidth < titleEl.scrollWidth) {
                 ev.currentTarget.dataset.tooltip = this.title;
             }

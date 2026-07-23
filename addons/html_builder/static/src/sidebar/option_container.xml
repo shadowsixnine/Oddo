@@ -15,7 +15,7 @@
                 t-on-click="this.props.toggleFold ?? (() => {})"
             >
                 <i t-if="this.props.toggleFold" class="fa fa-fw mx-1 flex-shrink-0" aria-hidden="true" t-att-class="this.props.folded ? 'fa-caret-right' : 'fa-caret-down'"/>
-                <span class="text-truncate" t-att-class="{'ms-2': !this.props.toggleFold}" t-out="this.title" t-custom-ref="title"/>
+                <span class="text-truncate" t-att-class="{'ms-2': !this.props.toggleFold}" t-out="this.title" t-ref="this.titleRef"/>
                 <t t-if="this.props.optionTitleComponents" t-foreach="this.props.optionTitleComponents" t-as="optionTitleComponent" t-key="optionTitleComponent.id">
                     <t t-component="optionTitleComponent.Component" t-props="optionTitleComponent.props || {}"/>
                 </t>

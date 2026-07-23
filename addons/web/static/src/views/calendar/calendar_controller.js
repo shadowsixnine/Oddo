@@ -20,7 +20,7 @@ import { standardViewProps } from "@web/views/standard_view_props";
 import { MultiSelectionButtons } from "@web/views/view_components/multi_selection_buttons";
 import { getLocalYearAndWeek } from "@web/core/l10n/dates";
 
-import { Component, proxy } from "@odoo/owl";
+import { Component, proxy, signal } from "@odoo/owl";
 import { hasTouch } from "@web/core/browser/feature_detection";
 
 const { DateTime } = luxon;
@@ -56,6 +56,9 @@ export class CalendarController extends Component {
         MultiSelectionButtons,
     };
     static template = "web.CalendarController";
+
+    rootRef = signal(null);
+
     static props = {
         ...standardViewProps,
         Model: Function,
