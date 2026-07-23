@@ -1,12 +1,13 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import logging
-
 from uuid import uuid4
 
-from odoo import api, fields, models, tools, _
-from odoo.addons.sms.tools.sms_api import SmsApi
+from odoo import _, api, fields, models, tools
+from odoo.tools import frozendict
 from odoo.tools.urls import urljoin as url_join
+
+from odoo.addons.sms.tools.sms_api import SmsApi
 
 _logger = logging.getLogger(__name__)
 
@@ -17,23 +18,16 @@ class SmsSms(models.Model):
     _rec_name = 'number'
     _order = 'id DESC'
 
-    IAP_TO_SMS_STATE_SUCCESS = {
+    IAP_TO_SMS_STATE_SUCCESS = frozendict({
         'processing': 'process',
         'success': 'pending',
         # These below are not returned in responses from IAP API in _send but are received via webhook events.
         'sent': 'pending',
         'delivered': 'sent',
-    }
-    IAP_TO_SMS_FAILURE_TYPE = {  # TODO RIGR remove me in master
-        'insufficient_credit': 'sms_credit',
-        'wrong_number_format': 'sms_number_format',
-        'country_not_supported': 'sms_country_not_supported',
-        'server_error': 'sms_server',
-        'unregistered': 'sms_acc'
-    }
+    })
 
-    BOUNCE_DELIVERY_ERRORS = {'sms_invalid_destination', 'sms_not_allowed', 'sms_rejected'}
-    DELIVERY_ERRORS = {'sms_expired', 'sms_not_delivered', *BOUNCE_DELIVERY_ERRORS}
+    BOUNCE_DELIVERY_ERRORS = frozenset({'sms_invalid_destination', 'sms_not_allowed', 'sms_rejected'})
+    DELIVERY_ERRORS = frozenset({'sms_expired', 'sms_not_delivered', *BOUNCE_DELIVERY_ERRORS})
 
     uuid = fields.Char('UUID', copy=False, readonly=True, default=lambda self: uuid4().hex,
                        help='Alternate way to identify a SMS record, used for delivery reports')
