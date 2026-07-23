@@ -1,4 +1,5 @@
 import { Plugin } from "@html_editor/plugin";
+import { childNodes, selectElements } from "@html_editor/utils/dom_traversal";
 import {
     backgroundImageCssToParts,
     backgroundImagePartsToCss,
@@ -6,9 +7,10 @@ import {
 } from "@html_editor/utils/image";
 import { loadImage, loadImageInfo } from "@html_editor/utils/image_processing";
 import { registry } from "@web/core/registry";
+import { generateHTMLId } from "@web/core/utils/strings";
 
-const EMAIL_RESTRICTED_IMAGE_MIMETYPES = ["image/svg+xml", "image/webp"];
-const EMAIL_RESTRICTED_IMAGE_MIMETYPES_SET = new Set(EMAIL_RESTRICTED_IMAGE_MIMETYPES);
+const SVG_MIMETYPE = "image/svg+xml";
+const WEBP_MIMETYPE = "image/webp";
 
 // TODO EGGMAIL: what's done in this file is very dubious and does not seem to work
 // we create attachments in the wrong format, we don't actually handle all base64 data
@@ -68,12 +70,45 @@ export class EmailImageFormatPlugin extends Plugin {
         // PNG is the default image format to preserve transparency.
         defaultImageMimetype: "image/png",
     };
+    resources = {
+        before_clean_for_save_with_pending_images_handlers: this.setImageIdentity.bind(this),
+        system_attributes: ["data-oe-nodeid"],
+    };
 
     setup() {
-        this.imgNodes = new WeakMap();
-        this.bgImgNodes = new WeakMap();
-        this.textEncoder = new TextEncoder();
-        this.textDecoder = new TextDecoder();
+        this.elToNodeid = new WeakMap();
+    }
+
+    setImageIdentity() {
+        this.nodeidMap = new Map();
+        const generateNodeId = (el) => {
+            const nodeid = generateHTMLId();
+            el.dataset.oeNodeid = nodeid;
+            this.nodeidMap.set(nodeid, {
+                sourceEl: el,
+                measureEl: undefined,
+            });
+        };
+        this.forEachSvg(generateNodeId, this.editable);
+        this.forEachImg(generateHTMLId, this.editable);
+        this.forEachBackgroundImg(generateHTMLId, this.editable);
+    }
+
+    cleanupImageIdentity(editable) {
+        for (const el of selectElements(editable, "[data-oe-nodeid]")) {
+            delete el.dataset.oeNodeid;
+        }
+    }
+
+    setupReferenceClone(editable) {
+        const clone = editable.cloneNode(true);
+        const setMeasureEl = (el) => (this.nodeidMap.get(el.dataset.oeNodeid).measureEl = el);
+        this.forEachSvg(setMeasureEl, clone);
+        this.forEachImg(setMeasureEl, clone);
+        this.forEachBackgroundImg(setMeasureEl, clone);
+        const cloneFragment = this.document.createDocumentFragment();
+        cloneFragment.replaceChildren(...childNodes(clone));
+        this.converterPromise = this.config.measureReference(cloneFragment);
     }
 
     /**
@@ -81,55 +116,70 @@ export class EmailImageFormatPlugin extends Plugin {
      * converted to a mail-supported equivalent (PNG).
      * TODO EGGMAIL: should we use the operation plugin in the builder?
      */
-    async sanitizeImages(editable = this.editable) {
+    async sanitizeImages(editable) {
+        this.setupReferenceClone(editable);
+        this.savePendingImagesPromise = Promise.all(
+            this.trigger("on_save_pending_images_handlers", editable)
+        );
+
         const promises = [];
         promises.push(...this.forEachSvg((svg) => this.sanitizeSvg(svg), editable));
         promises.push(...this.forEachImg((img) => this.sanitizeImage(img), editable));
         promises.push(...this.forEachBackgroundImg((el) => this.sanitizeImage(el), editable));
+
+        // Cleanup data-oe-nodeid from the editable and the clone to save
+        this.cleanupImageIdentity(editable);
+        this.cleanupImageIdentity(this.editable);
+
         // TODO EGGMAIL: handle promise failures, should we accept them and ignore and continue?
         await Promise.allSettled(promises);
-        const oldSrcToNewSrcMap = await this.dependencies.imageSave.savePendingImages(editable);
-        // Register images in a cache, to avoid handling unchanged src.
-        this.forEachImg((img) => {
-            const src = getImageSrc(img);
-            this.imgNodes.set(img, src);
-        }, editable);
-        this.forEachBackgroundImg((el) => {
-            const src = getImageSrc(el);
-            this.bgImgNodes.set(el, src);
-        }, editable);
-        return oldSrcToNewSrcMap;
     }
 
-    async convertSvgHTMLToB64(svg) {
+    async convertSvgHTMLToImageData(svg, width, height) {
+        // Convert svg to image
         const svgString = new XMLSerializer().serializeToString(svg);
-
-        const blob = new Blob([svgString], { type: "image/svg+xml" });
+        const blob = new Blob([svgString], { type: SVG_MIMETYPE });
         const url = URL.createObjectURL(blob);
         const img = new Image();
         img.src = url;
         await img.decode();
 
+        // Draw image
+        const canvas = this.document.createElement("canvas");
+        canvas.height = height;
+        canvas.width = width;
+        const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, width, height);
 
+        // Cleanup
         URL.revokeObjectURL(url);
+
+        // Export PNG imageData
+        return canvas.toDataURL("image/png");
     }
 
     /**
      * Convert a `<svg>` to `<img>` with a b64 src.
      */
     async sanitizeSvg(el) {
-        const imageData = this.convertSvgHTMLToB64(el.outerHTML);
+        const noideidData = this.nodeidMap.get(el.dataset.oeNodeid);
+        const { sourceEl, measureEl } = noideidData;
+
+        // Use the converter to get the proper image dimensions
+        const converter = await this.converterPromise;
+        const { width, height } = converter.measurementSnapshot.getBoundingClientRect(measureEl);
+
+        const imageData = this.convertSvgHTMLToImageData(el, width, height);
         const img = this.document.createElement("IMG");
-        const attachment = await this.convertImageDataToAttachment(img, imageData);
-        if (attachment) {
-            el.after(img);
-            el.remove();
+        const src = await this.convertImageDataToAttachmentSrc(img, imageData);
+        if (src) {
+            el.dataset.emailImageSrc = src;
+            sourceEl.dataset.emailImageSrc = src;
         }
-        return this.sanitizeImage(img);
+        // TODO EGGMAIL: throw error if no attachment was created?
     }
 
-    async convertImageDataToAttachment(el, imageData) {
+    async convertImageDataToAttachmentSrc(el, imageData) {
         const { resModel, resId } = this.getRecordInfo(el);
         const attachment = await this.dependencies.imageSave.createAttachment({
             el,
@@ -152,22 +202,7 @@ export class EmailImageFormatPlugin extends Plugin {
             }
             src += `?access_token=${encodeURIComponent(accessToken)}`;
         }
-        Object.assign(el.dataset, {
-            fileName: attachment.name,
-            mimetype: attachment.mimetype,
-            mimetypeBeforeConversion: attachment.mimetype,
-            attachmentId: attachment.id,
-            originalSrc: attachment.image_src,
-        });
-        if (el.matches("img")) {
-            el.src = src;
-        } else {
-            const parts = backgroundImageCssToParts(el.style["background-image"]);
-            parts.url = `url('${src}')`;
-            const combined = backgroundImagePartsToCss(parts);
-            el.style["background-image"] = combined;
-        }
-        return attachment;
+        return src;
     }
 
     getRecordInfo(img) {
@@ -184,6 +219,12 @@ export class EmailImageFormatPlugin extends Plugin {
     }
 
     async sanitizeImage(el) {
+        const noideidData = this.nodeidMap.get(el.dataset.oeNodeid);
+        const { sourceEl, measureEl } = noideidData;
+
+        await this.savePendingImagesPromise;
+        const converter = await this.converterPromise;
+
         const src = getImageSrc(el)?.trimStart();
         if (!src) {
             return;
@@ -191,51 +232,40 @@ export class EmailImageFormatPlugin extends Plugin {
         const data = { ...el.dataset, ...(await loadImageInfo(el)) };
         if (!data.mimetypeBeforeConversion || !data.originalSrc) {
             // If the SVG/WEBP data image was not related to an attachment,
-            // attempt to create one.
-            const DATA_SVG = "data:image/svg+xml";
-            if (src.startsWith(`${DATA_SVG},`)) {
-                // Create an attachment for a plain XML SVG data src.
-                const svgHTML = src.split(`${DATA_SVG},`)[1];
-                const attachment = await this.convertImageDataToAttachment(
-                    el,
-                    this.convertSvgHTMLToB64(svgHTML)
-                );
-                if (attachment) {
-                    Object.assign(data, el.dataset);
-                }
-            } else if (
-                EMAIL_RESTRICTED_IMAGE_MIMETYPES.some((mimetype) =>
-                    src.startsWith(`data:${mimetype};base64,`)
-                )
-            ) {
-                // Create an attachment for a b64 SVG or WEBP data src.
-                const imageData = src.split("base64,")[1];
-                const attachment = await this.convertImageDataToAttachment(el, imageData);
-                if (attachment) {
-                    Object.assign(data, el.dataset);
-                }
+            // there is an issue. (retry? crash?)
+            throw new Error(`Could not sanitize image ${el}`);
+        }
+        /**
+         * cases:
+         * img webp: convert at intrinsic img dimensions to png, create an attachment
+         * img svg: use measureEl to determine the img dimensions, convert to png, create an attachment
+         * background any format: identify combined gradient and potential filter element, repeat, origin, position, ...
+         *  if not relevant, skip allowed formats (not svg or webp)
+         *  for invalid formats, gradient, filter: draw the image at intrinsic dimensions with the desired filter (inexact)
+         *   => should be intrinsic dimensions, positioned, and filter applied using the border-box of the element, then cut the image around that box => create attachment
+         */
+        // decompose the following in handling images and backgrounds separately
+        const mimetype = data.mimetype || data.formatMimetype || data.mimetypeBeforeConversion;
+        if (el.matches("img")) {
+            if (mimetype === SVG_MIMETYPE) {
+                return this.sanitizeImageSvg(el, sourceEl, measureEl, data, converter);
+            } else if (mimetype === WEBP_MIMETYPE) {
+                return this.sanitizeImageWebp(el, sourceEl, measureEl, data);
             }
+        } else {
+            // handle background image
         }
-        if (!data.mimetypeBeforeConversion || !data.originalSrc) {
-            // No attachment is currently available for the image.
-            return;
-        }
-        const mimetype = data.formatMimetype || data.mimetypeBeforeConversion;
-        if (mimetype && !EMAIL_RESTRICTED_IMAGE_MIMETYPES_SET.has(mimetype)) {
-            // The image exposes a valid email image format or a SVG image
-            // that will need to be converted during convert inline at specific
-            // dimensions.
-            return;
-        }
-        const resizeWidth = await this.getImageWidth(data.originalSrc, data.width);
-        const updateImageAttributes = await this.dependencies.imagePostProcess.processImage({
-            img: el,
-            newDataset: {
-                resizeWidth,
-                formatMimetype: this.config.defaultImageMimetype,
-            },
-        });
-        return updateImageAttributes();
+    }
+
+    sanitizeImageSvg(el, sourceEl, measureEl, data, converter) {
+        el.dataset.emailImageSrc = "";
+        sourceEl.dataset.emailImageSrc = "";
+        const dimensions = this.getImageDimensions(data.originalSrc);
+    }
+
+    sanitizeImageWebp(el, sourceEl, measureEl, data) {
+        el.dataset.emailImageSrc = "";
+        sourceEl.dataset.emailImageSrc = "";
     }
 
     forEachSvg(callback, editable) {
@@ -249,9 +279,6 @@ export class EmailImageFormatPlugin extends Plugin {
     forEachImg(callback, editable) {
         const promises = [];
         for (const img of editable.querySelectorAll("img")) {
-            if (this.imgNodes.has(img) && this.imgNodes.get(img) === img.src) {
-                continue;
-            }
             promises.push(callback(img));
         }
         return promises;
@@ -260,20 +287,16 @@ export class EmailImageFormatPlugin extends Plugin {
     forEachBackgroundImg(callback, editable) {
         const promises = [];
         for (const el of editable.querySelectorAll(`[style*="background-image"]`)) {
-            const { url } = backgroundImageCssToParts(
-                el.style.getPropertyValue("background-image")
-            );
-            if (this.bgImgNodes.has(el) && this.bgImgNodes.get(el) === url) {
-                continue;
-            }
             promises.push(callback(el));
         }
         return promises;
     }
 
-    async getImageWidth(originalSrc, width) {
-        const getNaturalWidth = () => loadImage(originalSrc).then((i) => i.naturalWidth);
-        return width ? Math.round(width) : Math.round(await getNaturalWidth());
+    async getImageDimensions(originalSrc) {
+        return loadImage(originalSrc).then((i) => ({
+            width: i.naturalWidth,
+            height: i.naturalHeight,
+        }));
     }
 }
 

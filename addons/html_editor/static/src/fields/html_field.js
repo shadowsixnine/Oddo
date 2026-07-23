@@ -211,10 +211,18 @@ export class HtmlField extends Component {
         this.props.record.model.bus.trigger("FIELD_IS_DIRTY", this.isDirty);
     }
 
+    /**
+     * @param {HTMLElement} content
+     * @returns {Array<Promise>}
+     */
+    savePendingImages(content) {
+        return this.editor.trigger("on_save_pending_images_handlers", content);
+    }
+
     async getEditorContent() {
         this.editor.trigger("before_clean_for_save_with_pending_images_handlers");
         const content = this.editor.getElContent();
-        await Promise.all(this.editor.trigger("on_save_pending_images_handlers", content));
+        await Promise.all(this.savePendingImages(content));
         return content;
     }
 
