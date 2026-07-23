@@ -477,7 +477,7 @@ class Website(Home):
         return 'is_published desc, %s, id desc' % order
 
     @http.route('/website/snippet/autocomplete', type='json', auth='public', website=True, readonly=True)
-    def autocomplete(self, search_type=None, term=None, order=None, limit=5, max_nb_chars=999, options=None):
+    def autocomplete(self, search_type=None, term=None, order=None, limit=5, max_nb_chars=999, options=None, page=1, step=50):
         """
         Returns list of results according to the term and options
 
@@ -509,11 +509,32 @@ class Website(Home):
                 'parts': {},
             }
         term = fuzzy_term or term
-        search_results = request.website._search_render_results(search_results, limit)
+
+        combined_search_results = []
+        for search_detail in search_results:
+            combined_search_results.extend(list(search_detail['results']))
+
+        combined_search_results_sorted = sorted(
+            combined_search_results,
+            key=lambda rec: rec.name or ''
+        )
+
+        paginated_search_results = combined_search_results_sorted[(page - 1) * step:page * step]
+        paginated_search_results_grouped = {}
+        for record in paginated_search_results:
+            paginated_search_results_grouped.setdefault(record._name, []).append(record.id)
+
+        for group in search_results:
+            if group['model'] in paginated_search_results_grouped:
+                group['results'] = group['results'].browse(paginated_search_results_grouped[group['model']])
+            else:
+                group['results'] = group['results'].browse()
+
+        render_results = request.website._search_render_results(search_results, limit)
 
         mappings = []
         results_data = []
-        for search_result in search_results:
+        for search_result in render_results:
             results_data += search_result['results_data']
             mappings.append(search_result['mapping'])
         if search_type == 'all':
@@ -620,13 +641,13 @@ class Website(Home):
             return request.render("website.list_hybrid")
 
         options = self._get_hybrid_search_options(**kw)
-        data = self.autocomplete(search_type=search_type, term=search, order='name asc', limit=500, max_nb_chars=200, options=options)
+        step = 50
+        data = self.autocomplete(search_type=search_type, term=search, order='name asc', limit=500, max_nb_chars=200, options=options, page=page, step=step)
 
         results = data.get('results', [])
-        search_count = len(results)
+        search_count = data.get('results_count', 0)
         parts = data.get('parts', {})
 
-        step = 50
         pager = portal_pager(
             url="/website/search/%s" % search_type,
             url_args={'search': search},
@@ -634,8 +655,6 @@ class Website(Home):
             page=page,
             step=step
         )
-
-        results = results[(page - 1) * step:page * step]
 
         values = {
             'pager': pager,

@@ -49,11 +49,11 @@ class Website(main.Website):
         return super()._login_redirect(uid, redirect=redirect)
 
     @route()
-    def autocomplete(self, search_type=None, term=None, order=None, limit=5, max_nb_chars=999, options=None):
+    def autocomplete(self, search_type=None, term=None, order=None, limit=5, max_nb_chars=999, options=None, page=1, step=50):
         options = options or {}
         if 'display_currency' not in options:
             options['display_currency'] = request.website.currency_id
-        return super().autocomplete(search_type, term, order, limit, max_nb_chars, options)
+        return super().autocomplete(search_type, term, order, limit, max_nb_chars, options, page, step)
 
     @route()
     def theme_customize_data(self, is_view_data, enable=None, disable=None, reset_view_arch=False):
