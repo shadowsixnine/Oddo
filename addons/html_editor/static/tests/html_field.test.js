@@ -2383,8 +2383,16 @@ describe("save image", () => {
 
         // Resolve the image modification (simulate end of RPC roundtrip).
         modifyImagePromise.resolve();
+<<<<<<< d8938a92f59aec5fb19d66d0b619899b024f757c
         await modifyImagePromise.promise;
         await animationFrame();
+||||||| 47824e44311f70d4bccad660268cc0b9fa323644
+        await modifyImagePromise;
+        await animationFrame();
+=======
+        await modifyImagePromise;
+        await waitFor(`img[src="${newImageSrc}"]`);
+>>>>>>> d85acb59c0720927d159ffec0084175c0aed3f4b
 
         // Simulate the last urgent save, with the modified image.
         sendBeaconDef = Promise.withResolvers();
