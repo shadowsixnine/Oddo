@@ -74,10 +74,6 @@ export class MessagingMenu extends Component {
         });
     }
 
-    get navigationAtBottom() {
-        return this.ui.isSmall;
-    }
-
     get isEmpty() {
         return !this.messages().length;
     }
@@ -125,9 +121,5 @@ export class MessagingMenu extends Component {
                 throw error;
             });
         this.close?.();
-    }
-
-    onNavbarWheel(ev) {
-        ev.currentTarget.scrollLeft += ev.deltaY;
     }
 }

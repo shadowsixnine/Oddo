@@ -68,14 +68,63 @@ test("unread filter shows only unread chats", async () => {
     await contains(".o-mail-MessagingMenuItem:has(:text('Alice'))");
     await contains(".o-mail-MessagingMenuItem:has(:text('Bob'))");
     await click("button:text(Unread)");
-    await contains("button.active:text(Unread)");
+    await contains("button.o-active:text(Unread)");
     await contains(".o-mail-NotificationItem", { count: 1 });
     await contains(".o-mail-NotificationItem-name:text(Alice)");
-    await click("button:text(Unread)");
-    await contains("button.active:text(Unread)");
+    await click("button:text(All)");
+    await contains("button.o-active:text(All)");
     await contains(".o-mail-NotificationItem", { count: 2 });
     await contains(".o-mail-MessagingMenuItem:has(:text('Alice'))");
     await contains(".o-mail-MessagingMenuItem:has(:text('Bob'))");
+});
+
+test("unread filter shows only unread channels", async () => {
+    const pyEnv = await startServer();
+    const partnerId = pyEnv["res.partner"].create({ name: "Demo" });
+    const [alphaChannelId, betaChannelId] = pyEnv["discuss.channel"].create([
+        {
+            name: "Alpha",
+            channel_type: "channel",
+            channel_member_ids: [
+                Command.create({ partner_id: serverState.partnerId, is_pinned: true }),
+                Command.create({ partner_id: partnerId }),
+            ],
+        },
+        {
+            name: "Beta",
+            channel_type: "channel",
+            channel_member_ids: [
+                Command.create({ partner_id: serverState.partnerId, is_pinned: true }),
+                Command.create({ partner_id: partnerId }),
+            ],
+        },
+    ]);
+    const [, betaMessageId] = pyEnv["mail.message"].create([
+        { author_id: partnerId, body: "hello", model: "discuss.channel", res_id: alphaChannelId },
+        { author_id: partnerId, body: "hi", model: "discuss.channel", res_id: betaChannelId },
+    ]);
+    const [betaMemberId] = pyEnv["discuss.channel.member"].search([
+        ["channel_id", "=", betaChannelId],
+        ["partner_id", "=", serverState.partnerId],
+    ]);
+    // Beta is marked read: its separator is past its last message.
+    pyEnv["discuss.channel.member"].write([betaMemberId], {
+        new_message_separator: betaMessageId + 1,
+    });
+    await start();
+    await openMessagingMenu(MENU_ACTIVE_IDS.CHANNEL);
+    await contains(".o-mail-MessagingMenuItem", { count: 2 });
+    await contains(".o-mail-MessagingMenuItem:has(:text('Alpha'))");
+    await contains(".o-mail-MessagingMenuItem:has(:text('Beta'))");
+    await click("button:text(Unread)");
+    await contains("button.o-active:text(Unread)");
+    await contains(".o-mail-NotificationItem", { count: 1 });
+    await contains(".o-mail-NotificationItem-name:text(Alpha)");
+    await click("button:text(All)");
+    await contains("button.o-active:text(All)");
+    await contains(".o-mail-NotificationItem", { count: 2 });
+    await contains(".o-mail-MessagingMenuItem:has(:text('Alpha'))");
+    await contains(".o-mail-MessagingMenuItem:has(:text('Beta'))");
 });
 
 test("create new chat from chat tab", async () => {

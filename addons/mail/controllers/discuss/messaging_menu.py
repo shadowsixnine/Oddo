@@ -47,6 +47,8 @@ class DiscussMessagingMenuController(WebclientController):
     def _get_menu_tab_filter_domain(self, tab_id, filter_id):
         if tab_id == "chat" and filter_id == "chat_unread":
             return Domain("self_member_id.is_unread", "=", True)
+        if tab_id == "channel" and filter_id == "channel_unread":
+            return Domain("self_member_id.is_unread", "=", True)
         return super()._get_menu_tab_filter_domain(tab_id, filter_id)
 
     def _get_menu_tab_priority_domain(self, tab_id):
