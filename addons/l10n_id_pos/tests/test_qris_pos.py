@@ -13,6 +13,10 @@ class TestPosQris(AccountTestInvoicingHttpCommon):
     @AccountTestInvoicingHttpCommon.setup_chart_template('id')
     def setUpClass(cls):
         super().setUpClass()
+
+        env = cls.env
+        cls.env.user.group_ids += env.ref('point_of_sale.group_pos_manager')
+
         cls.company_data['company'].qr_code = True
         cls.company_data['company'].partner_id.update({
             'country_id': cls.env.ref('base.id').id,
