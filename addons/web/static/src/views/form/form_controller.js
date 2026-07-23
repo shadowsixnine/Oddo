@@ -698,7 +698,11 @@ export class FormController extends Component {
     }
 
     async deleteRecord() {
-        this.deleteRecordsWithConfirmation(this.deleteConfirmationDialogProps, [this.model.root]);
+        this.deleteRecordsWithConfirmation(
+            this.deleteConfirmationDialogProps,
+            [this.model.root],
+            this.archiveEnabled
+        );
     }
 
     async beforeExecuteActionButton(clickParams) {
