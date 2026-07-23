@@ -17,12 +17,17 @@ class WebsiteHrRecruitment(WebsiteForm):
 
     def sitemap_jobs(env, rule, qs):
         if not qs or qs.lower() in '/jobs':
-            yield {'loc': '/jobs'}
+            jobs = env['hr.job'].search([('is_published', '=', True)])
+            jobs_lastmod = jobs._get_sitemap_lastmod_map()
+            page = {'loc': '/jobs'}
+            if jobs_lastmod:
+                page['lastmod'] = max(jobs_lastmod.values()).date()
+            yield page
 
     @http.route([
         '/jobs',
         '/jobs/page/<int:page>',
-    ], type='http', auth="public", website=True, sitemap=sitemap_jobs, list_as_website_content=_lt("Jobs"))
+    ], type='http', auth="public", website=True, sitemap=sitemap_jobs, sitemap_group="jobs", list_as_website_content=_lt("Jobs"))
     def jobs(self, country_id=None, all_countries=False, department_id=None, office_id=None, employee_type_id=None,
              is_remote=False, is_other_department=False, is_untyped=None,  industry_id=None, is_industry_untyped=False,
              noFuzzy=False, page=1, search=None, **kwargs):
@@ -172,16 +177,18 @@ class WebsiteHrRecruitment(WebsiteForm):
 
     def sitemap_jobs_detail(env, rule, qs):
         slug = env['ir.http']._slug
-        for job in env['hr.job'].search([('is_published', '=', True)]):
+        jobs = env['hr.job'].search([('is_published', '=', True)])
+        jobs_lastmod = jobs._get_sitemap_lastmod_map()
+        for job in jobs:
             if not qs or qs.lower() in f'/jobs/{slug(job)}':
-                yield {'loc': f'/jobs/{slug(job)}'}
+                yield {'loc': f'/jobs/{slug(job)}', 'lastmod': jobs_lastmod[job.id].date()}
 
-    @http.route('''/jobs/detail/<model("hr.job"):job>''', type='http', auth="public", website=True, sitemap=sitemap_jobs_detail)
+    @http.route('''/jobs/detail/<model("hr.job"):job>''', type='http', auth="public", website=True, sitemap=False)
     def jobs_detail(self, job, **kwargs):
         redirect_url = f"/jobs/{request.env['ir.http']._slug(job)}"
         return request.redirect(redirect_url, code=301)
 
-    @http.route('''/jobs/<model("hr.job"):job>''', type='http', auth="public", website=True, sitemap=True)
+    @http.route('''/jobs/<model("hr.job"):job>''', type='http', auth="public", website=True, sitemap=sitemap_jobs_detail, sitemap_group="jobs")
     def job(self, job, **kwargs):
         return request.render("website_hr_recruitment.detail", {
             'structured_data': job._render_jsonld(is_detail_page=True),
@@ -189,7 +196,16 @@ class WebsiteHrRecruitment(WebsiteForm):
             'main_object': job,
         })
 
-    @http.route('''/jobs/apply/<model("hr.job"):job>''', type='http', auth="public", website=True, sitemap=True)
+    def sitemap_jobs_apply(env, rule, qs):
+        slug = env['ir.http']._slug
+        jobs = env['hr.job'].search([('is_published', '=', True)])
+        jobs_lastmod = jobs._get_sitemap_lastmod_map()
+        for job in jobs:
+            loc = f'/jobs/apply/{slug(job)}'
+            if not qs or qs.lower() in loc:
+                yield {'loc': loc, 'lastmod': jobs_lastmod[job.id].date()}
+
+    @http.route('''/jobs/apply/<model("hr.job"):job>''', type='http', auth="public", website=True, sitemap=sitemap_jobs_apply, sitemap_group="jobs")
     def jobs_apply(self, job, **kwargs):
         error = {}
         default = {}

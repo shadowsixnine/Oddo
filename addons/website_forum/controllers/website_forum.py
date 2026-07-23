@@ -66,14 +66,15 @@ class WebsiteForum(WebsiteProfile):
     # --------------------------------------------------
 
     def sitemap_forum(env, rule, qs):
-        domain = env.website.website_domain()
-        forums_count = env['forum.forum'].search_count(domain, limit=2)
+        forums = env['forum.forum'].search(env.website.website_domain())
+        if len(forums) > 1 and (not qs or qs.lower() in '/forum'):
+            forums_lastmod = forums._get_sitemap_lastmod_map()
+            page = {'loc': '/forum'}
+            if forums_lastmod:
+                page['lastmod'] = max(forums_lastmod.values()).date()
+            yield page
 
-        if forums_count > 1:
-            if not qs or qs.lower() in '/forum':
-                yield {'loc': '/forum'}
-
-    @http.route(['/forum'], type='http', auth="public", website=True, sitemap=sitemap_forum, readonly=True, list_as_website_content=_lt("Forum"))
+    @http.route(['/forum'], type='http', auth="public", website=True, sitemap=sitemap_forum, sitemap_group="forum", readonly=True, list_as_website_content=_lt("Forum"))
     def forum(self, **kwargs):
         domain = self.env.website.website_domain()
         forums = request.env['forum.forum'].search(domain)
@@ -91,10 +92,15 @@ class WebsiteForum(WebsiteProfile):
         dom = sitemap_qs2dom(qs, '/forum', Forum._rec_name)
         dom &= env.website.website_domain()
         slug = env['ir.http']._slug
-        for f in Forum.search(dom):
+        forums = Forum.search(dom)
+        # Each forum page lists its posts, so date it from the most recent post
+        # (falling back to the forum's own write_date when it has none yet).
+        posts_lastmod = dict(env['forum.post']._read_group(
+            dom, groupby=['forum_id'], aggregates=['write_date:max']))
+        for f in forums:
             loc = f'/forum/{slug(f)}'
             if not qs or qs.lower() in loc:
-                yield {'loc': loc}
+                yield {'loc': loc, 'lastmod': (posts_lastmod.get(f) or f.write_date).date()}
 
     def _get_forum_post_search_options(
         self, forum=None, tag=None, filters=None, my=None,
@@ -116,7 +122,7 @@ class WebsiteForum(WebsiteProfile):
                  '/forum/<model("forum.forum"):forum>/page/<int:page>',
                  '''/forum/<model("forum.forum"):forum>/tag/<model("forum.tag"):tag>/questions''',
                  '''/forum/<model("forum.forum"):forum>/tag/<model("forum.tag"):tag>/questions/page/<int:page>''',
-                 ], type='http', auth="public", website=True, sitemap=sitemap_forum_all, readonly=True)
+                 ], type='http', auth="public", website=True, sitemap=sitemap_forum_all, sitemap_group="forum", readonly=True)
     def questions(
         self, forum=None, tag=None, page=1, filters='all', my=None, sorting=None, search='',
         create_uid=False, include_answers=False, **post,
@@ -300,10 +306,12 @@ class WebsiteForum(WebsiteProfile):
             & Domain('can_view', '=', True)
         )
         slug = env['ir.http']._slug
-        for forum_post in ForumPost.search(dom):
+        posts = ForumPost.search(dom)
+        posts_lastmod = posts._get_sitemap_lastmod_map()
+        for forum_post in posts:
             loc = f'/forum/{slug(forum_post.forum_id)}/{slug(forum_post)}'
             if not qs or qs.lower() in loc:
-                yield {'loc': loc, 'lastmod': forum_post.write_date.date()}
+                yield {'loc': loc, 'lastmod': posts_lastmod[forum_post.id].date()}
 
     def _prepare_question_template_vals(self, forum, post, question):
         values = self._prepare_user_values(forum=forum, searches=post)
@@ -320,7 +328,7 @@ class WebsiteForum(WebsiteProfile):
         return values
 
     @http.route('/forum/<model("forum.forum"):forum>/<model("forum.post"):question>',
-                type='http', auth="public", website=True, sitemap=sitemap_forum_post)
+                type='http', auth="public", website=True, sitemap=sitemap_forum_post, sitemap_group="forum")
     def question(self, forum, question, **post):
         if not forum.active:
             return request.render("website_forum.header", {'forum': forum})
