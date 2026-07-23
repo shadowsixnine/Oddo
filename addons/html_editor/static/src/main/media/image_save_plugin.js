@@ -102,9 +102,9 @@ export class ImageSavePlugin extends Plugin {
             });
     }
 
-    createAttachment({ el, imageData, resModel, resId }) {
+    createAttachment({ name, imageData, resModel, resId }) {
         return rpc("/html_editor/attachment/add_data", {
-            name: el.dataset.fileName || "",
+            name: name || "",
             data: imageData,
             is_image: true,
             res_model: resModel,
@@ -131,7 +131,7 @@ export class ImageSavePlugin extends Plugin {
             return;
         }
         const attachment = await this.createAttachment({
-            el,
+            name: el.dataset.fileName,
             imageData,
             resId,
             resModel,

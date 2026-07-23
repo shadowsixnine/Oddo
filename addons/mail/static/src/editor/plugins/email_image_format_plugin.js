@@ -1,11 +1,8 @@
 import { Plugin } from "@html_editor/plugin";
 import { childNodes, selectElements } from "@html_editor/utils/dom_traversal";
-import {
-    backgroundImageCssToParts,
-    backgroundImagePartsToCss,
-    getImageSrc,
-} from "@html_editor/utils/image";
+import { getImageSrc } from "@html_editor/utils/image";
 import { loadImage, loadImageInfo } from "@html_editor/utils/image_processing";
+import { parseCssValue } from "@mail/convert_inline/css_parsers";
 import { registry } from "@web/core/registry";
 import { generateHTMLId } from "@web/core/utils/strings";
 
@@ -47,9 +44,7 @@ const WEBP_MIMETYPE = "image/webp";
  * createAttachment process
  * handle background image gradient => re-generate an image with the gradient included in the image, + formatting if necessary
  * search for filters => re-generate an image with the filter included in the image, ignore the filter (will often not be a file anyway)
- * 
  */
-
 
 /**
  * TODO EGGMAIL:
@@ -135,13 +130,13 @@ export class EmailImageFormatPlugin extends Plugin {
         await Promise.allSettled(promises);
     }
 
-    async convertSvgHTMLToImageData(svg, width, height) {
-        // Convert svg to image
-        const svgString = new XMLSerializer().serializeToString(svg);
-        const blob = new Blob([svgString], { type: SVG_MIMETYPE });
-        const url = URL.createObjectURL(blob);
-        const img = new Image();
-        img.src = url;
+    async convertImgToImageData(img, width, height) {
+        if (!img.complete) {
+            await new Promise((resolve, reject) => {
+                img.onload = resolve;
+                img.onerror = reject;
+            });
+        }
         await img.decode();
 
         // Draw image
@@ -151,11 +146,21 @@ export class EmailImageFormatPlugin extends Plugin {
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, width, height);
 
-        // Cleanup
-        URL.revokeObjectURL(url);
-
         // Export PNG imageData
         return canvas.toDataURL("image/png");
+    }
+
+    async convertSvgToImageData(svg, width, height) {
+        // Convert svg to image
+        const svgString = new XMLSerializer().serializeToString(svg);
+        const blob = new Blob([svgString], { type: SVG_MIMETYPE });
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.src = url;
+        const imageData = await this.convertImgToImageData(img, width, height);
+        // Cleanup
+        URL.revokeObjectURL(url);
+        return imageData;
     }
 
     /**
@@ -167,22 +172,22 @@ export class EmailImageFormatPlugin extends Plugin {
 
         // Use the converter to get the proper image dimensions
         const converter = await this.converterPromise;
-        const { width, height } = converter.measurementSnapshot.getBoundingClientRect(measureEl);
+        // TODO EGGMAIL: can be incorrect if the svg has padding
+        const { width, height } = this.getMeasuredDimensions(measureEl, converter);
 
-        const imageData = this.convertSvgHTMLToImageData(el, width, height);
-        const img = this.document.createElement("IMG");
-        const src = await this.convertImageDataToAttachmentSrc(img, imageData);
-        if (src) {
-            el.dataset.emailImageSrc = src;
-            sourceEl.dataset.emailImageSrc = src;
+        const imageData = await this.convertSvgToImageData(el, width, height);
+        const src = await this.convertImageDataToAttachmentSrc(imageData);
+        if (!src) {
+            return; // TODO EGGMAIL: throw error if no attachment was created?
         }
-        // TODO EGGMAIL: throw error if no attachment was created?
+        el.dataset.emailImageSrc = src;
+        sourceEl.dataset.emailImageSrc = src;
     }
 
-    async convertImageDataToAttachmentSrc(el, imageData) {
-        const { resModel, resId } = this.getRecordInfo(el);
+    async convertImageDataToAttachmentSrc(imageData) {
+        const { resModel, resId } = this.getRecordInfo(this.editable);
+        imageData = imageData.substring(imageData.indexOf(",") + 1);
         const attachment = await this.dependencies.imageSave.createAttachment({
-            el,
             imageData,
             resModel,
             resId,
@@ -233,7 +238,7 @@ export class EmailImageFormatPlugin extends Plugin {
         if (!data.mimetypeBeforeConversion || !data.originalSrc) {
             // If the SVG/WEBP data image was not related to an attachment,
             // there is an issue. (retry? crash?)
-            throw new Error(`Could not sanitize image ${el}`);
+            return; // TODO EGGMAIL: throw error?
         }
         /**
          * cases:
@@ -248,24 +253,37 @@ export class EmailImageFormatPlugin extends Plugin {
         const mimetype = data.mimetype || data.formatMimetype || data.mimetypeBeforeConversion;
         if (el.matches("img")) {
             if (mimetype === SVG_MIMETYPE) {
-                return this.sanitizeImageSvg(el, sourceEl, measureEl, data, converter);
+                return this.sanitizeImageSvg(el, sourceEl, measureEl, converter);
             } else if (mimetype === WEBP_MIMETYPE) {
-                return this.sanitizeImageWebp(el, sourceEl, measureEl, data);
+                return this.sanitizeImageWebp(el, sourceEl, data);
             }
         } else {
             // handle background image
         }
     }
 
-    sanitizeImageSvg(el, sourceEl, measureEl, data, converter) {
-        el.dataset.emailImageSrc = "";
-        sourceEl.dataset.emailImageSrc = "";
-        const dimensions = this.getImageDimensions(data.originalSrc);
+    async sanitizeImageSvg(el, sourceEl, measureEl, converter) {
+        // TODO EGGMAIL: can be incorrect if the image has padding
+        const { width, height } = this.getMeasuredDimensions(measureEl, converter);
+
+        const imageData = await this.convertImgToImageData(el, width, height);
+        const src = await this.convertImageDataToAttachmentSrc(imageData);
+        if (!src) {
+            return; // TODO EGGMAIL: throw error?
+        }
+        el.dataset.emailImageSrc = src;
+        sourceEl.dataset.emailImageSrc = src;
     }
 
-    sanitizeImageWebp(el, sourceEl, measureEl, data) {
-        el.dataset.emailImageSrc = "";
-        sourceEl.dataset.emailImageSrc = "";
+    async sanitizeImageWebp(el, sourceEl, data) {
+        const { width, height } = await this.getImageDimensions(data.originalSrc);
+        const imageData = await this.convertImgToImageData(el, width, height);
+        const src = await this.convertImageDataToAttachmentSrc(imageData);
+        if (!src) {
+            return;
+        }
+        el.dataset.emailImageSrc = src;
+        sourceEl.dataset.emailImageSrc = src;
     }
 
     forEachSvg(callback, editable) {
@@ -297,6 +315,31 @@ export class EmailImageFormatPlugin extends Plugin {
             width: i.naturalWidth,
             height: i.naturalHeight,
         }));
+    }
+
+    getMeasuredDimensions(measureEl, converter) {
+        const { width, height } = converter.measurementSnapshot.getBoundingClientRect(measureEl);
+        const style = converter.measurementSnapshot.getComputedStyle(measureEl);
+        const getValue = (name) => parseCssValue(style.getPropertyValue(name)).number ?? 0;
+        const horizontalValues = [
+            "padding-left",
+            "padding-right",
+            "border-left-width",
+            "border-right-width",
+        ];
+        const verticalValues = [
+            "padding-top",
+            "padding-bottom",
+            "border-top-width",
+            "border-bottom-width",
+        ];
+        const reduceSum = (accumulator, name) => accumulator + getValue(name);
+        const horizontalExtras = horizontalValues.reduce(reduceSum, 0);
+        const verticalExtras = verticalValues.reduce(reduceSum, 0);
+        return {
+            width: width - horizontalExtras,
+            height: height - verticalExtras,
+        };
     }
 }
 
