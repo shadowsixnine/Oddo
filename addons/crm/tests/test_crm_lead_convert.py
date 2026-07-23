@@ -53,6 +53,20 @@ class TestLeadConvertForm(crm_common.TestLeadConvertCommon):
         self.assertEqual(wizard.action, 'create', 'Should keep user input')
         self.assertEqual(wizard.name, 'convert', 'Should keep user input')
 
+    @users('user_sales_manager')
+    def test_form_probability_100_not_won(self):
+        lead = self.lead_1.with_user(self.env.user)
+        lead.probability = 100
+
+        wizard = Form(self.env['crm.lead2opportunity.partner'].with_context({
+            'active_model': 'crm.lead',
+            'active_id': lead.id,
+            'active_ids': lead.ids,
+        })).save()
+        wizard.action_apply()
+
+        self.assertEqual(lead.type, 'opportunity')
+
 
 @tagged('lead_manage')
 class TestLeadConvert(crm_common.TestLeadConvertCommon):
