@@ -128,6 +128,39 @@ class TestStockValuationLCCommon(TestStockLandedCostsCommon):
         self.days += 1
         return out_move
 
+    def test_out_move_validate_as_stock_user(self):
+        """An Inventory/User (no landed costs access) must be able to validate the delivery
+        of a dropship product with an AVCO costing method."""
+        self.product1.categ_id.write({
+            'property_stock_valuation_account_id': self.company_data['default_account_stock_valuation'].id,
+            'property_valuation': 'real_time',
+            'property_cost_method': 'average',
+        })
+        stock_user = self.env['res.users'].create({
+            'name': 'Test Stock User',
+            'login': 'test_stock_user',
+            'group_ids': [(4, self.env.ref('stock.group_stock_user').id)],
+        })
+
+        dropship_move = self.env['stock.move'].create({
+            'product_id': self.product1.id,
+            'location_id': self.env.ref('stock.stock_location_suppliers').id,
+            'location_dest_id': self.env.ref('stock.stock_location_customers').id,
+            'product_uom': self.env.ref('uom.product_uom_unit').id,
+            'product_uom_qty': 1,
+            'price_unit': 10,
+            'picking_type_id': self.company_data['default_warehouse'].in_type_id.id,
+        })
+        picking = self.env['stock.picking'].create({
+            'picking_type_id': dropship_move.picking_type_id.id,
+            'location_id': dropship_move.location_id.id,
+            'location_dest_id': dropship_move.location_dest_id.id,
+        })
+        dropship_move.write({'picking_id': picking.id})
+
+        # Shoud not raise an Access Error
+        self.assertTrue(dropship_move.picking_id.with_user(stock_user).button_validate())
+        self.assertEqual(dropship_move.state, 'done')
 
 @tagged('-at_install', 'post_install')
 class TestStockValuationLCFIFO(TestStockValuationLCCommon):
