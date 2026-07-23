@@ -2553,6 +2553,7 @@ class TestStoredTranslations(TransactionCase):
         st = st.translated(
             env_fr,
             html_field,
+            'fr_FR',
             {'en_US': {'bonjour': 'hello', 'monde': 'world'}},
         )
         self.assertEqual(dict(st), {
@@ -2569,6 +2570,7 @@ class TestStoredTranslations(TransactionCase):
         st = st.translated(
             env_fr,
             html_field,
+            'fr_FR',
             {'nl_NL': {'monde': 'wereld'}},
         )
         self.assertEqual(dict(st), {
@@ -2583,6 +2585,7 @@ class TestStoredTranslations(TransactionCase):
         st = st.translated(
             env_fr,
             html_field,
+            'fr_FR',
             {'nl_NL': {'bonjour': 'hallo'}},
             overwrite=False,
         )
@@ -2606,6 +2609,7 @@ class TestStoredTranslations(TransactionCase):
         st = st.translated(
             env_fr,
             html_field,
+            'fr_FR',
             {'nl_NL': {'monde': 'wereld'}},
         )
         self.assertEqual(dict(st), {
@@ -2618,6 +2622,7 @@ class TestStoredTranslations(TransactionCase):
         st = st.translated(
             self.env,
             html_field,
+            'en_US',
             {'en_US': {'bonjour': 'hello', 'monde': 'world'}},
         )
         self.assertEqual(dict(st), {
@@ -2632,6 +2637,7 @@ class TestStoredTranslations(TransactionCase):
         st = st.translated(
             env_fr,
             html_field,
+            'fr_FR',
             {'nl_NL': {'bonjour': 'hallo'}},
             overwrite=False,
         )

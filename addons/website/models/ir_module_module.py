@@ -509,7 +509,7 @@ class IrModuleModule(models.Model):
         # use the translation dic of the generic to translate the specific
         self.env.cr.flush()
         View = self.env['ir.ui.view'].with_context(lang='en_US')
-        env_en = View.with_context(delay_translations=True).env
+        env_en = View.env
         field = self.env['ir.ui.view']._fields['arch_db']
         batch_size = PREFETCH_MAX // 10
         self.env.cr.execute(""" SELECT generic.arch_db, specific.arch_db, specific.id
@@ -529,8 +529,11 @@ class IrModuleModule(models.Model):
                 generic_arch_db = StoredTranslations(generic_arch_db)
                 specific_arch_db = StoredTranslations(specific_arch_db)
                 # extract {lang: {src_term: translated_term}} from the generic view
-                term_updates = generic_arch_db.extract_term_translations(env_en, field, langs=langs_update)
-                new_specific_arch_db = specific_arch_db.translated(env_en, field, term_updates, overwrite=overwrite)
+                term_updates = generic_arch_db.extract_term_translations(env_en, field, 'en_US', langs=langs_update)
+                new_specific_arch_db = specific_arch_db.translated(
+                    env_en, field, 'en_US', term_updates, overwrite=overwrite,
+                    delay_translations=True,
+                )
                 # like `Translaitonimporter.save()` we bypass the ORM(`View.write()`)
                 field._update_cache(View.with_context(prefetch_langs=True).browse(specific_id), new_specific_arch_db, dirty=True)
         default_menu = self.env.ref('website.main_menu', raise_if_not_found=False)

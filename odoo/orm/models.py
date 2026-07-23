@@ -2928,8 +2928,10 @@ class BaseModel(metaclass=MetaModel):
             if not stored_translations:
                 return False
             stored_translations = StoredTranslations(stored_translations)
-            source_lang_env = self.with_context(lang=source_lang).env
-            write_value = stored_translations.translated(source_lang_env, field, translations, digest=digest)
+            write_value = stored_translations.translated(
+                self.env, field, source_lang, translations, digest=digest,
+                delay_translations=bool(self.env.context.get('delay_translations')),
+            )
             self[field_name] = write_value
         return True
 
@@ -4973,7 +4975,7 @@ class BaseModel(metaclass=MetaModel):
                         k: v for k, v in old_stored_translations.items() if k in valid_langs and k != lang
                     })
                 else:
-                    translations = StoredTranslations(old_stored_translations).extract_term_translations(self.env, field)
+                    translations = StoredTranslations(old_stored_translations).extract_term_translations(self.env, field, lang)
                     new.update_field_translations(name, translations, source_lang=lang)
 
     def copy(self, default: ValuesType | None = None) -> Self:

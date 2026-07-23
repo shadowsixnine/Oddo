@@ -733,16 +733,19 @@ class StoredTranslations(dict):
         self,
         env: Environment,
         field: Field,
+        source_lang: str,
         term_updates: dict[str, dict[str, str]],
         *,
         digest: Callable[[str], str] | None = None,
         overwrite: bool = True,
+        delay_translations: bool = False,
     ) -> StoredTranslations | None:
         """ Apply term-level translations and build a new stored mapping.
 
         :param env: Current Odoo environment, used for validation and
-                    language fallback selection.
+                    language-aware errors.
         :param field: A model_terms translated field (``callable(field.translate)``).
+        :param source_lang: Language of the source terms in ``term_updates``.
         :param term_updates: Mapping ``{lang_code: {source_term: translated_term}}``
                              for languages explicitly updated in this call.
         :param digest: Optional digest function for source terms in ``term_updates``
@@ -753,16 +756,17 @@ class StoredTranslations(dict):
                           ``False``, prior mappings take priority. Prior mappings are those
                           where the stored term differs from the source term (``term != src``).
                           see ``TestStoredTranslations.test_translated_overwrite_false`` for more details.
+        :param delay_translations: If ``True``, keep current non-updated language
+                                   values and store recomputed values in technical
+                                   keys (``_lang``). If ``False``, write recomputed
+                                   values directly.
         :return: A new validated ``StoredTranslations`` result, or ``None`` when no
                  valid translation can be kept.
         """
         assert callable(field.translate)
-        source_lang = env.lang or 'en_US'
         valid_self = self._validate(env, field, check_structure=False, auto_fix=True)
         if not valid_self:
             return None
-
-        delay_translations = env.context.get('delay_translations')
 
         # For updated languages, use the latest synchronized value as base.
         if not delay_translations:
@@ -809,11 +813,12 @@ class StoredTranslations(dict):
                 valid_self[lang] = translation
         return valid_self
 
-    def extract_term_translations(self, env: Environment, field: Field, langs: set[str] | None = None) -> dict[str, dict[str, str]]:
+    def extract_term_translations(self, env: Environment, field: Field, source_lang: str, langs: set[str] | None = None) -> dict[str, dict[str, str]]:
         """ Parse the terms from the stored translations.
 
         :param env: the Odoo environment
         :param field: the translated field
+        :param source_lang: Language of the source terms to extract against
         :param langs: if provided, restrict output to these language codes
         :return: the terms mapping {lang: {src_term: translated_term}}
         """
@@ -822,16 +827,15 @@ class StoredTranslations(dict):
         if not valid_self:
             return {}
 
-        src_lang = env.lang or 'en_US'
-        src_value = valid_self['_' + src_lang]
+        src_value = valid_self['_' + source_lang]
 
         lang_values = {
             k: valid_self['_' + k]
             for k in valid_self
-            if not k.startswith('_') and k != src_lang and (langs is None or k in langs)
+            if not k.startswith('_') and k != source_lang and (langs is None or k in langs)
         }
         if not lang_values:
-            assert src_lang == 'en_US'
+            assert source_lang == 'en_US'
             return {}
 
         # {source_term: {lang: translated_term}}
@@ -2134,7 +2138,9 @@ class TranslationImporter:
                             for lang, value in translations.items():
                                 term_updates.setdefault(lang, {})[term_en] = value
                         do_overwrite = force_overwrite or (not imd_noupdate and overwrite)
-                        updated_values = dict(StoredTranslations(values).translated(env, field, term_updates, overwrite=do_overwrite))
+                        updated_values = dict(StoredTranslations(values).translated(
+                            env, field, env.lang or 'en_US', term_updates, overwrite=do_overwrite,
+                        ))
                         changed_values = {}
                         for lang in term_updates:
                             new_val = updated_values.get(lang)

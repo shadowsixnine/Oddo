@@ -148,7 +148,7 @@ class IrUiView(models.Model):
         term_updates: dict[str, dict[str, str]] = {}  # {lang: {src_term: translated_term}}
         for record_from in records_from:
             if (stored_from := field_from._get_stored_translations(record_from)):
-                for lang, src2term in StoredTranslations(stored_from).extract_term_translations(self.env, field_from).items():
+                for lang, src2term in StoredTranslations(stored_from).extract_term_translations(self.env, field_from, self.env.lang or 'en_US').items():
                     term_updates.setdefault(lang, {}).update(src2term)
 
         if not term_updates:
@@ -156,7 +156,10 @@ class IrUiView(models.Model):
 
         # Get existing term translations from record_to
         stored_to_dict = field_to._get_stored_translations(record_to)
-        new_stored = StoredTranslations(stored_to_dict).translated(self.env, field_to, term_updates, overwrite=False)
+        new_stored = StoredTranslations(stored_to_dict).translated(
+            self.env, field_to, self.env.lang or 'en_US', term_updates, overwrite=False,
+            delay_translations=bool(self.env.context.get('delay_translations')),
+        )
         record_to[name_field_to] = new_stored
 
     @api.model
