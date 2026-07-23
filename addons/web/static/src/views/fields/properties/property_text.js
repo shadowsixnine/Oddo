@@ -9,7 +9,7 @@ export class PropertyText extends Component {
         value: String,
     };
 
-    textareaRef = signal(null);
+    textareaRef = signal.ref();
 
     setup() {
         useAutoresize(this.textareaRef);

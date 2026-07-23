@@ -13,7 +13,7 @@ export class CustomFavoriteItem extends Component {
     static components = { CheckBox, AccordionItem };
     static props = {};
 
-    descriptionRef = signal(null);
+    descriptionRef = signal.ref();
 
     setup() {
         this.actionService = useService("action");

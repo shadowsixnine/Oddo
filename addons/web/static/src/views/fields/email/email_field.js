@@ -11,7 +11,7 @@ export class EmailField extends Component {
         placeholder: { type: String, optional: true },
     };
 
-    inputRef = signal(null);
+    inputRef = signal.ref();
 
     setup() {
         useInputField({

@@ -221,7 +221,7 @@ export class Many2XAutocomplete extends Component {
     static template = "web.Many2XAutocomplete";
     static components = { AutoComplete };
     props = props(many2XAutocompleteProps);
-    autocompleteContainerRef = signal(null);
+    autocompleteContainerRef = signal.ref();
     setup() {
         this.orm = useService("orm");
         this.offlinePlugin = plugin(OfflinePlugin);

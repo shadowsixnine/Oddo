@@ -15,7 +15,7 @@ class OverlayItem extends Component {
         env: { type: Object, optional: true },
     };
 
-    rootRef = signal(null);
+    rootRef = signal.ref();
 
     setup() {
         OVERLAY_ITEMS.push(this);
@@ -52,7 +52,7 @@ export class OverlayContainer extends Component {
     static components = { ErrorHandler, OverlayItem };
     static props = { overlays: Object };
 
-    root = signal(null);
+    root = signal.ref();
 
     get sortedOverlays() {
         return sortBy(Object.values(this.props.overlays), (overlay) => overlay.sequence);

@@ -23,7 +23,7 @@ export class ReportAction extends Component {
     static template = "web.ReportAction";
     static props = ["*"];
 
-    iframeRef = signal(null);
+    iframeRef = signal.ref();
 
     setup() {
         useSubEnv({

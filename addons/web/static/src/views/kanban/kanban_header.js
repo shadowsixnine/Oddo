@@ -37,7 +37,7 @@ export class KanbanHeader extends Component {
         progressBarState: { type: true, optional: true },
     };
 
-    rootRef = signal(null);
+    rootRef = signal.ref();
 
     setup() {
         this.dialog = useService("dialog");

@@ -9,7 +9,7 @@ export class SettingsApp extends Component {
         selectedTab: { type: String, optional: true },
         slots: Object,
     };
-    settingsAppRef = signal(null);
+    settingsAppRef = signal.ref();
     setup() {
         this.state = proxy({
             search: this.env.searchState,

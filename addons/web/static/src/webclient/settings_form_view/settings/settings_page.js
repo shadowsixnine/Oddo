@@ -14,7 +14,7 @@ export class SettingsPage extends Component {
         initialTab: { type: String, optional: true },
         slots: Object,
     };
-    settingsRef = signal(null);
+    settingsRef = signal.ref();
     setup() {
         this.uiService = useService("ui");
         this.state = proxy({

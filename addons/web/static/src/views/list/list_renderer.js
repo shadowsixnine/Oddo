@@ -150,7 +150,7 @@ export class ListRenderer extends Component {
         this.cellClassByColumn = {};
         this.groupByButtons = this.props.archInfo.groupBy.buttons;
         useExternalListener(window, "click", this.onGlobalClick.bind(this), { capture: true });
-        this.tableRef = signal(null);
+        this.tableRef = signal.ref();
         this.optionalColumnsDropdownRef = useChildRef();
         this.odoomark = odoomark;
 
@@ -234,11 +234,11 @@ export class ListRenderer extends Component {
                 this.currencyRates = await getCurrencyRates();
             }
         });
-        this.groupInputRef = signal(null);
+        this.groupInputRef = signal.ref();
         useAutofocus({ ref: this.groupInputRef });
         let dataRowId;
         let dataGroupId;
-        this.rootRef = signal(null);
+        this.rootRef = signal.ref();
         this.resequencePromise = Promise.resolve();
         useSortable({
             enable: () => this.canResequenceRows,

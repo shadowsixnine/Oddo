@@ -19,7 +19,7 @@ export class PdfViewerField extends Component {
         fileNameField: { type: String, optional: true },
     };
 
-    iframeViewerPdfRef = signal(null);
+    iframeViewerPdfRef = signal.ref();
 
     setup() {
         this.notification = useService("notification");

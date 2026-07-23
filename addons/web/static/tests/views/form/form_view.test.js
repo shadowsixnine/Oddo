@@ -5320,7 +5320,7 @@ test(`discard has to wait for changes in each field`, async () => {
         static props = {
             ...standardFieldProps,
         };
-        input = signal(null);
+        input = signal.ref();
 
         setup() {
             useBus(this.props.record.model.bus, "NEED_LOCAL_CHANGES", ({ detail }) =>

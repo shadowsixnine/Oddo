@@ -79,7 +79,7 @@ export class CodeEditor extends Component {
         editorState: t.instanceOf(CodeEditorState).optional(),
     });
 
-    editorRef = signal(null);
+    editorRef = signal.ref();
 
     setup() {
         this.state = proxy({

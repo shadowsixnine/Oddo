@@ -126,9 +126,9 @@ export class GraphRenderer extends Component {
     static template = "web.GraphRenderer";
     static components = { Dropdown, DropdownItem, ReportViewMeasures, Widget };
     static props = ["class?", "model", "buttonTemplate"];
-    rootRef = signal(null);
-    canvasRef = signal(null);
-    containerRef = signal(null);
+    rootRef = signal.ref();
+    canvasRef = signal.ref();
+    containerRef = signal.ref();
 
     setup() {
         this.model = this.props.model;

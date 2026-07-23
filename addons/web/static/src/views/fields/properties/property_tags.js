@@ -49,7 +49,7 @@ export class PropertyTags extends Component {
         // argument to update the current selected value)
         onTagsChange: { type: Function, optional: true },
     };
-    propertyTagsRef = signal(null);
+    propertyTagsRef = signal.ref();
 
     setup() {
         this.notification = useService("notification");

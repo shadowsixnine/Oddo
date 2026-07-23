@@ -14,7 +14,7 @@ export class CopyButton extends Component {
         content: { type: [String, Object, Function], optional: true },
     };
 
-    buttonRef = signal(null);
+    buttonRef = signal.ref();
 
     setup() {
         this.popover = usePopover(Tooltip);
