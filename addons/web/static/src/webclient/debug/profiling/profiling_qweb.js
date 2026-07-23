@@ -31,7 +31,7 @@ export class ProfilingQwebView extends Component {
     static components = { MenuItem };
     static props = { ...standardFieldProps };
 
-    ace = signal(null);
+    ace = signal.ref();
 
     setup() {
         super.setup();

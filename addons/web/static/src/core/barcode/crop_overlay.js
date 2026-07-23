@@ -16,7 +16,7 @@ export class CropOverlay extends Component {
         },
     };
 
-    cropContainerRef = signal(null);
+    cropContainerRef = signal.ref();
 
     setup() {
         this.localStorageKey = "o-barcode-scanner-overlay";

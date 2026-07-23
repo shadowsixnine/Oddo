@@ -17,7 +17,7 @@ export class JournalDashboardGraphField extends Component {
         graphType: String,
     };
 
-    canvasRef = signal(null);
+    canvasRef = signal.ref();
 
     setup() {
         this.chart = null;

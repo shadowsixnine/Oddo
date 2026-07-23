@@ -275,7 +275,7 @@ test("close on outside click in shadow dom", async () => {
         static components = { Dropdown, DropdownItem };
         static props = [];
         static template = xml`<div class="shadow-root" t-ref="this.shadowRootRef" id="${shadowRootId}" />`;
-        shadowRootRef = signal(null);
+        shadowRootRef = signal.ref();
         setup() {
             onMounted(() => {
                 const shadowBody = this.shadowRootRef().attachShadow({ mode: "open" });

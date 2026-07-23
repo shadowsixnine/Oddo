@@ -301,7 +301,7 @@ class HighlightToolbarButton extends Component {
             <i class="fa oi oi-text-effect oi-fw py-1"/>
         </button>
     `;
-    root = signal(null);
+    root = signal.ref();
 
     setup() {
         this.highlightState = proxy(this.props.highlightConfiguratorProps.getHighlightState());

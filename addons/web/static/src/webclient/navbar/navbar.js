@@ -30,9 +30,9 @@ export class NavBar extends Component {
         Transition,
     };
     static props = {};
-    root = signal(null);
-    appSubMenus = signal(null);
-    menuApps = signal(null);
+    root = signal.ref();
+    appSubMenus = signal.ref();
+    menuApps = signal.ref();
 
     setup() {
         this.currentAppSectionsExtra = [];

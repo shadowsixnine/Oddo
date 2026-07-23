@@ -51,7 +51,7 @@ export class ErrorDialog extends Component {
     static hideTracebackButtonText = _t("Hide technical details");
     static props = { ...standardErrorDialogProps };
 
-    copyButtonRef = signal(null);
+    copyButtonRef = signal.ref();
 
     setup() {
         this.state = proxy({

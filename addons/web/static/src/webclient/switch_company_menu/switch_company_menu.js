@@ -191,7 +191,7 @@ export class SwitchCompanyMenu extends Component {
     static props = {};
     static CompanySelector = CompanySelector;
 
-    searchInputRef = signal(null);
+    searchInputRef = signal.ref();
 
     setup() {
         this.dropdown = useDropdownState();

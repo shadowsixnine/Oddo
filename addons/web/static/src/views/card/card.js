@@ -32,7 +32,7 @@ export class Card extends Component {
     static defaultProps = {};
     static CARD_ATTRIBUTE = CARD_ATTRIBUTE;
 
-    rootRef = signal(null);
+    rootRef = signal.ref();
 
     setup() {
         const resModel = this.props.resModel;

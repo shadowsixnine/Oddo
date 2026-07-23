@@ -117,7 +117,7 @@ export class PropertyDefinition extends Component {
         record: { type: Object, optional: true },
     };
 
-    propertyDefinitionRef = signal(null);
+    propertyDefinitionRef = signal.ref();
 
     setup() {
         this.orm = useService("orm");

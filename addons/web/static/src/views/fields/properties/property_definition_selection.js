@@ -14,8 +14,8 @@ export class PropertyDefinitionSelection extends Component {
         onDefaultOptionChange: { type: Function, optional: true }, // we select a default value
     };
 
-    propertyDefinitionSelectionRef = signal(null);
-    addButtonRef = signal(null);
+    propertyDefinitionSelectionRef = signal.ref();
+    addButtonRef = signal.ref();
 
     setup() {
         this.notification = useService("notification");

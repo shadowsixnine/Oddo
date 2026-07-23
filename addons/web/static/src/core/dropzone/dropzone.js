@@ -10,7 +10,7 @@ export class Dropzone extends Component {
     };
     static template = "web.Dropzone";
 
-    root = signal(null);
+    root = signal.ref();
 
     setup() {
         super.setup();

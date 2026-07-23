@@ -20,7 +20,7 @@ export class GraphController extends Component {
         Renderer: Function,
         buttonTemplate: String,
     };
-    rootRef = signal(null);
+    rootRef = signal.ref();
 
     setup() {
         this.model = useModelWithSampleData(

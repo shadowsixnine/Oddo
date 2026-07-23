@@ -9,7 +9,7 @@ export class UserSwitch extends Component {
     static props = {};
     static components = { Portal };
 
-    rootRef = signal(null);
+    rootRef = signal.ref();
 
     setup() {
         const users = getLastConnectedUsers();

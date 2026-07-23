@@ -16,7 +16,7 @@ export class PercentageField extends Component {
         noSymbol: { type: Boolean, optional: true },
     };
 
-    numpadDecimalRef = signal(null);
+    numpadDecimalRef = signal.ref();
 
     setup() {
         useInputField({

@@ -14,7 +14,7 @@ export class UrlField extends Component {
         websitePath: { type: Boolean, optional: true },
     };
 
-    inputRef = signal(null);
+    inputRef = signal.ref();
 
     setup() {
         useInputField({ getValue: () => this.value, ref: this.inputRef });
