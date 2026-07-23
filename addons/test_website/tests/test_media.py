@@ -19,7 +19,7 @@ class TestMedia(odoo.tests.HttpCase):
             'mimetype': 'image/svg+xml',
             'datas': SVG,
         })
-        self.start_tour("/", 'test_replace_media', login="admin")
+        self.start_tour("/", 'test_replace_media', login="admin", debug=True, watch=True)
 
     def test_02_image_link(self):
         self.start_tour("/", 'test_image_link', login="admin")
