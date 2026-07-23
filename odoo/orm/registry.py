@@ -358,7 +358,7 @@ class Registry(Mapping[str, type["BaseModel"]]):
         del self.models[model_name]
         # the custom model can inherit from mixins ('mail.thread', ...)
         for Model in self.models.values():
-            Model._inherit_children.discard(model_name)
+            Model._inherit_children__.discard(model_name)
 
     def descendants(self, model_names: Iterable[str], *kinds: typing.Literal['_inherit', '_inherits']) -> OrderedSet[str]:
         """ Return the models corresponding to ``model_names`` and all those
