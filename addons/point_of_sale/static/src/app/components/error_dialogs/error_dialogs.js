@@ -6,5 +6,4 @@ patch(WarningDialog, {
         ...WarningDialog.props,
         backdrop: { type: Boolean, optional: true },
     },
-    defaultProps: { ...WarningDialog.defaultProps, backdrop: false },
 });

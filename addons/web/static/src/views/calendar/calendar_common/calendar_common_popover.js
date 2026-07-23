@@ -9,7 +9,7 @@ import { CardRenderer } from "@web/views/card/card_renderer";
 import { getColor, getFormattedDateSpan } from "@web/views/calendar/utils";
 import { useViewButtons } from "@web/views/view_button/view_button_hook";
 
-import { Component, onWillStart, useListener } from "@odoo/owl";
+import { Component, onWillStart, t, useListener, useProps } from "@odoo/owl";
 
 export const BODY_ATTRIBUTE = "popover-body";
 export const FOOTER_ATTRIBUTE = "popover-footer";
@@ -50,21 +50,15 @@ export class CalendarCommonPopover extends Component {
     static template = "web.CalendarCommonPopover";
     static defaultFooterButtonsTemplate = "web.CalendarCommonPopover.DefaultFooterButtons";
     static components = { CalendarCard };
-    static props = [
-        "close",
-        "model",
-        "record",
-        "context?",
-        "reloadOnClose?",
-        "openRecord?",
-        "deleteRecord?",
-    ];
-    static defaultProps = {
-        context: {},
-        reloadOnClose: () => {},
-        openRecord: () => {},
-        deleteRecord: () => {},
-    };
+    props = useProps({
+        close: t.any(),
+        model: t.any(),
+        record: t.any(),
+        context: t.any().optional(() => ({})),
+        reloadOnClose: t.any().optional(() => () => {}),
+        openRecord: t.any().optional(() => () => {}),
+        deleteRecord: t.any().optional(() => () => {}),
+    });
 
     setup() {
         this.viewService = useService("view");

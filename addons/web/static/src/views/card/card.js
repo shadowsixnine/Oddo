@@ -29,7 +29,6 @@ export class Card extends Component {
         "hooks?",
         "readonly?",
     ];
-    static defaultProps = {};
     static CARD_ATTRIBUTE = CARD_ATTRIBUTE;
 
     rootRef = signal(null);
