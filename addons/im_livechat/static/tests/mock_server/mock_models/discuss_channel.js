@@ -101,12 +101,12 @@ export class DiscussChannel extends mailModels.DiscussChannel {
             value: (channel) =>
                 LivechatChannelMemberHistory.browse(channel.livechat_channel_member_history_ids),
         });
+        res.one("livechat_channel_id", ["review_link"], {
+            predicate: isLivechatChannel,
+            sudo: true,
+            value: (channel) => LivechatChannel.browse(channel.livechat_channel_id),
+        });
         if (res.is_for_internal_users()) {
-            res.one("livechat_channel_id", ["name"], {
-                predicate: isLivechatChannel,
-                sudo: true,
-                value: (channel) => LivechatChannel.browse(channel.livechat_channel_id),
-            });
             res.attr("description", undefined, { predicate: isLivechatChannel });
             res.one("livechat_lang_id", ["name", "code"], {
                 predicate: isLivechatChannel,
