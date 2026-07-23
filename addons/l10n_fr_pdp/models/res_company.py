@@ -132,6 +132,8 @@ class ResCompany(models.Model):
             ('account_type', 'in', ['asset_receivable', 'liability_payable']),
             ('company_ids', 'in', companies.ids),
         ]).ids
+        if not account_ids:
+            return
         date_company_conditions = SQL(
             '(%s)',
             SQL(' OR ').join(SQL(
