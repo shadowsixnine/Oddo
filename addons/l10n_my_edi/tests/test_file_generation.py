@@ -454,7 +454,7 @@ class L10nMyEDITestFileGeneration(AccountTestInvoicingCommon):
 
     def test_12_prepaid_amount_on_debit_credit_refund_notes(self):
         """
-        Ensure that the prepaid amount is 0 and payable_amount is invoice.amount_total
+        Ensure that the prepaid amount node is omitted and payable_amount is invoice.amount_total
         """
         basic_invoice = self.init_invoice('out_invoice', currency=self.currency_data['currency'], amounts=[2000],
                                           post=True)
@@ -472,12 +472,8 @@ class L10nMyEDITestFileGeneration(AccountTestInvoicingCommon):
         file, _errors = credit_note._l10n_my_edi_generate_invoice_xml()
         root = etree.fromstring(file)
 
-        # Check that the prepaid amount is 0
-        self._assert_node_values(
-            root,
-            'cac:PrepaidPayment/cbc:PaidAmount',
-            '0.000',
-        )
+        # Check that the prepaid amount node is not present, since there is no prepaid amount
+        self.assertFalse(root.xpath('cac:PrepaidPayment', namespaces=NS_MAP))
 
         # Check that the payable amount is the total amount of the invoice
         self._assert_node_values(
@@ -485,6 +481,58 @@ class L10nMyEDITestFileGeneration(AccountTestInvoicingCommon):
             'cac:LegalMonetaryTotal/cbc:PayableAmount',
             '2000.000',
         )
+
+    def _reconcile_invoice_with_payment(self, invoice, amount, date):
+        payment = self.init_payment(amount, post=True, date=date, partner=invoice.partner_id)
+        (invoice + payment.move_id).line_ids.filtered_domain([
+            ('account_type', 'in', ('asset_receivable', 'liability_payable')),
+        ]).reconcile()
+        return payment
+
+    def _get_prepaid_and_payable_amounts(self, invoice):
+        file, _errors = invoice._l10n_my_edi_generate_invoice_xml()
+        root = etree.fromstring(file)
+        prepaid_node = root.xpath('cac:PrepaidPayment/cbc:PaidAmount', namespaces=NS_MAP)
+        prepaid_amount = float(prepaid_node[0].text) if prepaid_node else 0.0
+        payable_amount = float(root.xpath('cac:LegalMonetaryTotal/cbc:PayableAmount', namespaces=NS_MAP)[0].text)
+        return prepaid_amount, payable_amount
+
+    def test_13_prepaid_amount_same_day_payment(self):
+        """ A payment made on the invoice date is a regular settlement, not a prepayment. """
+        invoice = self.init_invoice('out_invoice', invoice_date='2024-10-10', amounts=[500], post=True)
+        self._reconcile_invoice_with_payment(invoice, 500, '2024-10-10')
+
+        prepaid_amount, payable_amount = self._get_prepaid_and_payable_amounts(invoice)
+        self.assertEqual(prepaid_amount, 0.0)
+        self.assertEqual(payable_amount, 500.0)
+
+    def test_14_prepaid_amount_late_payment(self):
+        """ A payment made after the invoice date is a regular settlement, not a prepayment. """
+        invoice = self.init_invoice('out_invoice', invoice_date='2024-10-10', amounts=[500], post=True)
+        self._reconcile_invoice_with_payment(invoice, 500, '2024-10-15')
+
+        prepaid_amount, payable_amount = self._get_prepaid_and_payable_amounts(invoice)
+        self.assertEqual(prepaid_amount, 0.0)
+        self.assertEqual(payable_amount, 500.0)
+
+    def test_15_prepaid_amount_true_partial_deposit(self):
+        """ Only the portion paid before the invoice date counts as a prepayment. """
+        invoice = self.init_invoice('out_invoice', invoice_date='2024-10-10', amounts=[1000], post=True)
+        self._reconcile_invoice_with_payment(invoice, 200, '2024-10-05')
+        self._reconcile_invoice_with_payment(invoice, 800, '2024-10-10')
+
+        prepaid_amount, payable_amount = self._get_prepaid_and_payable_amounts(invoice)
+        self.assertEqual(prepaid_amount, 200.0)
+        self.assertEqual(payable_amount, 800.0)
+
+    def test_16_prepaid_amount_full_advance_payment_override(self):
+        """ A full advanced payment should not be considered as prepayment. """
+        invoice = self.init_invoice('out_invoice', invoice_date='2024-10-10', amounts=[1000], post=True)
+        self._reconcile_invoice_with_payment(invoice, 1000, '2024-10-01')
+
+        prepaid_amount, payable_amount = self._get_prepaid_and_payable_amounts(invoice)
+        self.assertEqual(prepaid_amount, 0.0)
+        self.assertEqual(payable_amount, 1000.0)
 
     def _assert_node_values(self, root, node_path, text, attributes=None):
         node = root.xpath(node_path, namespaces=NS_MAP)
