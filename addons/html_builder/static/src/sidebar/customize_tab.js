@@ -6,10 +6,12 @@ import { CustomizeComponent } from "@html_builder/sidebar/customize_component";
 export class CustomizeTab extends Component {
     static template = "html_builder.CustomizeTab";
     static components = { CustomizeComponent, OptionsContainer };
+
     props = props({
         currentOptionsContainers: t.array().optional([]),
     });
-    contentRef = signal(null);
+
+    contentRef = signal.ref();
 
     setup() {
         this.state = proxy({
