@@ -11,7 +11,12 @@
         </div>
         <div id="div_street" position="after">
             <t t-if="res_company.account_fiscal_country_id.code == 'BR'">
-                <div id="div_street_name" t-attf-class="col-lg-8 mb-2 o_extended_address">
+                <div
+                    id="div_street_name"
+                    t-attf-class="col-lg-8 mb-2 o_extended_address {{
+                        'd-none' if country.code == 'BR' else ''
+                    }}"
+                >
                     <label class="col-form-label" for="o_street_name">Street</label>
                     <input
                         id="o_street_name"
@@ -21,7 +26,12 @@
                         t-att-value="partner_sudo.street_name"
                     />
                 </div>
-                <div id="div_street_number" t-attf-class="col-lg-4 mb-2 o_extended_address">
+                <div
+                    id="div_street_number"
+                    t-attf-class="col-lg-4 mb-2 o_extended_address {{
+                        'd-none' if country.code == 'BR' else ''
+                    }}"
+                >
                     <label class="col-form-label" for="o_street_number">Street Number</label>
                     <input
                         id="o_street_number"
@@ -32,7 +42,12 @@
                     />
                 </div>
                 <div class="w-100"/>
-                <div id="div_street_number2" t-attf-class="col-lg-6 mb-2 o_extended_address">
+                <div
+                    id="div_street_number2"
+                    t-attf-class="col-lg-6 mb-2 o_extended_address {{
+                        'd-none' if country.code == 'BR' else ''
+                    }}"
+                >
                     <label class="col-form-label label-optional" for="o_street_number2">
                         Complement
                     </label>
@@ -53,9 +68,10 @@
         </label>
         <label for="o_street2" position="after">
             <label
-                t-if="res_company.account_fiscal_country_id.code == 'BR'"
-                class="col-form-label label-optional o_extended_address"
                 for="o_street2"
+                t-attf-class="col-form-label label-optional {{
+                    'd-none' if country.code == 'BR' else ''
+                }}"
             >
                 Neighborhood
             </label>
