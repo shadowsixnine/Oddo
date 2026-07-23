@@ -1,6 +1,5 @@
-import { markup, toRaw } from "@odoo/owl";
+import { immediateEffect, markRaw, markup, untrack } from "@odoo/owl";
 import {
-    IS_DELETED_SYM,
     OR_SYM,
     STORE_SYM,
     isCommandList,
@@ -10,9 +9,10 @@ import {
     isRelation,
     modelRegistry,
     technicalKeysOnRecords,
+    untrackFunctions,
 } from "./misc";
 import { serializeDate, serializeDateTime } from "@web/core/l10n/dates";
-import { onChange } from "@mail/utils/common/misc";
+import { makeChangeRunner, observeChangeRunner } from "@mail/utils/common/misc";
 
 /** @typedef {import("./misc").FieldDefinition} FieldDefinition */
 /** @typedef {import("./record_list").RecordList} RecordList */
@@ -26,6 +26,25 @@ import { onChange } from "@mail/utils/common/misc";
 
 const Markup = markup().constructor;
 
+/**
+ * Main class for all records in the store.
+ *
+ * Fields are declared as class fields (`name = fields.X()`) or in setup()
+ * (the only way in patches: never add fields on the prototype). Both go
+ * through the record proxy: the base constructor returns it, so the
+ * class-field initializers and setup() run with `this` being the proxy and
+ * their declarations are intercepted (@see RecordInternal.proxySet).
+ *
+ * setup() should be overridden in subclasses to add custom logic; it runs
+ * after all the class-field initializers (@see Record.new, which drives the
+ * whole record creation).
+ *
+ * Never define a constructor: the bootstrap arguments must reach the base
+ * constructor through the implicit ones (@see makeStore Class), and a
+ * constructor body would run between the field declarations and setup().
+ *
+ * Getters are cached with OWL computed: only reactive changes invalidate them.
+ */
 export class Record {
     /** @type {import("./model_internal").ModelInternal} */
     static _;
@@ -33,24 +52,17 @@ export class Record {
     _;
     static id = "id";
     /** @type {import("@web/env").OdooEnv} */
-    static env;
-    /** @type {import("@web/env").OdooEnv} */
     env;
+    /** @type {Object<string, typeof Record>} on the store record only (@see constructor) */
+    Models;
     /** @type {Object<string, Record>} */
     static records;
     /** @type {import("models").Store} */
     static store;
     /** @type {string} */
     static _name;
-    /** @param {() => any} fn */
-    static MAKE_UPDATE(fn) {
-        return this.store.MAKE_UPDATE(...arguments);
-    }
-    static onChange(record, name, cb) {
-        return this.store.onChange(...arguments);
-    }
     static get(data) {
-        const Model = toRaw(this);
+        const Model = this;
         return this.records[Model.localId(data)];
     }
     /**
@@ -84,7 +96,7 @@ export class Record {
         }
     }
     static localId(data) {
-        const Model = toRaw(this);
+        const Model = this;
         let idStr;
         if (Model.singleton) {
             return Model.getName();
@@ -97,7 +109,7 @@ export class Record {
         return `${Model.getName()},${idStr}`;
     }
     static _localId(expr, data, { brackets = false } = {}) {
-        const Model = toRaw(this);
+        const Model = this;
         if (Model.singleton) {
             return Model.name;
         }
@@ -138,7 +150,7 @@ export class Record {
         return res;
     }
     static _retrieveIdFromData(data) {
-        const Model = toRaw(this);
+        const Model = this;
         const res = {};
         if (Model.singleton) {
             return {};
@@ -203,62 +215,74 @@ export class Record {
     }
     /**
      * Technical attribute, DO NOT USE in business code.
-     * This class is almost equivalent to current class of model,
-     * except this is a function, so we can new() it, whereas
-     * `this` is not, because it's an object.
-     * (in order to comply with OWL reactivity)
+     * The model class itself (the Model is a per-store subclass of it, @see
+     * makeStore): the instanceof target for records, e.g. in prop
+     * validations.
      *
      * @type {typeof Record}
      */
     static Class;
     /**
-     * This method is almost equivalent to new Class, except that it properly
-     * setup relational fields of model with get/set, @see Class
+     * Creates a record: bootstrap constructor, class-field and setup()
+     * declarations, ids, store registrations, release of the held computes.
      *
      * @returns {Record}
      */
-    static new(data, ids) {
-        const Model = toRaw(this);
-        const store = Model._rawStore;
-        return store.MAKE_UPDATE(function RecordNew() {
-            const recordProxy = new Model.Class();
-            const record = toRaw(recordProxy)._raw;
-            Object.assign(record._, { localId: Model.localId(ids) });
-            for (const name of Model._.fields.keys()) {
-                record._.prepareField(record, name, recordProxy);
+    static new(ids) {
+        const Model = this;
+        return Model.store.MAKE_UPDATE(function RecordNew() {
+            const record = new Model();
+            // setup()'s field declarations are intercepted by proxySet like
+            // the class fields, so fields can also be declared dynamically on
+            // a live record. Called here and not in a constructor: it must
+            // run after ALL the class-field initializers, and only the
+            // most-derived constructor body runs later than them.
+            record.setup();
+            // resolve the relational ids now: making this localId reads the
+            // target records' localIds, and a relational id is only known to
+            // be one once setup() registered the fields (deferred from
+            // preinsert, which runs before this model's fields exist).
+            if (!Model.singleton) {
+                for (const name in ids) {
+                    if (
+                        ids[name] &&
+                        !isRecord(ids[name]) &&
+                        !isCommandList(ids[name]) &&
+                        isRelation(Model, name)
+                    ) {
+                        ids[name] = Model.store[Model._.fieldsTargetModel.get(name)].preinsert(
+                            ids[name]
+                        );
+                    }
+                }
             }
-            Object.assign(recordProxy, { ...ids });
-            Model.records[record.localId] = recordProxy;
-            if (record.Model.getName() === "Store") {
-                Object.assign(record, {
-                    env: Model._rawStore.env,
-                    recordByLocalId: Model._rawStore.recordByLocalId,
-                });
-            }
-            // compute inherits fields in priority, as other fields might depend on them
-            for (const fieldName of Model._.inheritsFields) {
-                record._.compute?.(record, fieldName);
-            }
-            Model._rawStore.recordByLocalId.set(record.localId, recordProxy);
-            for (const fieldName of record.Model._.fields.keys()) {
-                record._.requestCompute?.(record, fieldName);
-                record._.requestSort?.(record, fieldName);
-            }
-            return recordProxy;
+            // localId is resolved now, after the ids' target records exist;
+            // before the ids are applied, as adding a relation reads this
+            // record's localId.
+            const localId = Model.localId(ids);
+            record._.localId = localId;
+            Object.assign(record, { ...ids });
+            Model.records[localId] = record;
+            Model.store.recordByLocalId.set(localId, record);
+            // releases the held computes and onChange registrations (@see
+            // RecordInternal.constructing): after the registrations above, so
+            // what they read resolves the record. The onChange release is in
+            // two steps (@see RecordInternal.onChangesObserving).
+            record._.constructing.set(false);
+            record._.onChangesObserving.set(true);
+            return record;
         });
     }
     /** @returns {Record|Record[]} */
     static insert(data, options = {}) {
-        const ModelFullProxy = this;
-        const Model = toRaw(ModelFullProxy);
-        const store = Model._rawStore;
-        return store.MAKE_UPDATE(function RecordInsert() {
+        const Model = this;
+        return Model.store.MAKE_UPDATE(function RecordInsert() {
             const isMulti = Array.isArray(data);
             if (!isMulti) {
                 data = [data];
             }
             const res = data.map(function RecordInsertMap(d) {
-                return Model._insert.call(ModelFullProxy, d, options);
+                return Model._insert(d, options);
             });
             if (!isMulti) {
                 return res[0];
@@ -268,44 +292,47 @@ export class Record {
     }
     /** @returns {Record} */
     static _insert(data) {
-        const ModelFullProxy = this;
-        const Model = toRaw(ModelFullProxy);
-        const recordFullProxy = Model.preinsert.call(ModelFullProxy, data);
-        const record = toRaw(recordFullProxy)._raw;
-        record.update.call(record._proxy, data);
-        return recordFullProxy;
+        const Model = this;
+        const record = Model.preinsert(data);
+        record.update(data);
+        return record;
     }
     /** @returns {Record} */
     static preinsert(data) {
-        const ModelFullProxy = this;
-        const Model = toRaw(ModelFullProxy);
-        const ids = Model._retrieveIdFromData(data);
-        if (!Model.singleton) {
-            for (const name in ids) {
-                if (
-                    ids[name] &&
-                    !isRecord(ids[name]) &&
-                    !isCommandList(ids[name]) &&
-                    isRelation(Model, name)
-                ) {
-                    // preinsert that record in relational field,
-                    // as it is required to make current local id
-                    ids[name] = Model._rawStore[Model._.fieldsTargetModel.get(name)].preinsert(
-                        ids[name]
-                    );
-                }
-            }
-        }
-        return Model.get.call(ModelFullProxy, data) ?? Model.new(data, ids);
+        const Model = this;
+        // the relational ids are resolved in Record.new, once setup() has
+        // registered the fields (@see Record.new)
+        return Model.get(data) ?? Model.new(Model._retrieveIdFromData(data));
     }
 
-    /** @returns {import("models").Store} */
-    get store() {
-        return toRaw(this)._raw.Model._rawStore._proxy;
+    /**
+     * Bootstraps the record and returns its proxy, which therefore becomes
+     * `this` of every subclass field initializer and constructor body that
+     * runs after it: class-field declarations (`name = fields.X()`) are
+     * intercepted by proxySet exactly like setup() declarations. Model
+     * classes must never define a constructor (@see class description).
+     * Record.new constructs the per-store Model subclass (@see makeStore), so
+     * `new.target` is the Model; without one (the bootstrap store constructs
+     * the model class directly) the instance stays a plain object.
+     */
+    constructor() {
+        const rawRecord = this;
+        markRaw(rawRecord); // record reactivity is done through field signals
+        const Model = new.target;
+        if (!Model._) {
+            // not a Model made by makeStore (its `_` marks it): the
+            // bootstrap store constructs the model class directly
+            return;
+        }
+        rawRecord.Model = Model;
+        // the store record shares the bootstrap store's internal (they are the
+        // same store, @see makeStore); every other record gets its own
+        rawRecord._ = rawRecord[STORE_SYM] ? Model.store._ : new Model._.RecordInternal();
+        return rawRecord._.setupRecord(rawRecord);
     }
-    /** @returns {import("models").Store} */
-    get _rawStore() {
-        return toRaw(this)._raw.Model._rawStore;
+
+    get store() {
+        return this.Model.store;
     }
     /**
      * Technical attribute, contains the Model entry in the store.
@@ -324,20 +351,13 @@ export class Record {
     Model;
     /** @type {string} */
     get localId() {
-        return toRaw(this)._.localId;
+        return this._.localId;
     }
-    /** @type {this} */
-    _raw;
-    /** @type {this} */
-    _proxyInternal;
-    /** @type {this} */
-    _proxy;
-
     setup() {}
 
     update(data) {
-        const record = toRaw(this)._raw;
-        const store = record._rawStore;
+        const record = this;
+        const store = record.store;
         return store.MAKE_UPDATE(function recordUpdate() {
             if (typeof data === "object" && data !== null) {
                 store._.updateFields(record, data);
@@ -354,23 +374,22 @@ export class Record {
     }
 
     delete() {
-        const record = toRaw(this)._raw;
+        const record = this;
         if (!record.exists()) {
             return;
         }
-        const store = record._rawStore;
+        const store = record.store;
         return store.MAKE_UPDATE(function recordDelete() {
             // delete records inheriting the current record before deleting the current record
             for (const fieldName of record.Model._.inheritsInverseFields) {
                 if (record.Model._.fieldsMany.get(fieldName)) {
-                    const dependentRecordListProxy = record._proxyInternal[fieldName];
-                    for (const dependentRecordProxy of dependentRecordListProxy) {
-                        store._.ADD_QUEUE("delete", toRaw(dependentRecordProxy)._raw);
+                    for (const dependentRecord of record[fieldName]) {
+                        store._.ADD_QUEUE("delete", dependentRecord);
                     }
                 } else {
-                    const dependentRecordProxy = record._proxyInternal[fieldName];
-                    if (dependentRecordProxy) {
-                        store._.ADD_QUEUE("delete", toRaw(dependentRecordProxy)._raw);
+                    const dependentRecord = record[fieldName];
+                    if (dependentRecord) {
+                        store._.ADD_QUEUE("delete", dependentRecord);
                     }
                 }
             }
@@ -379,12 +398,12 @@ export class Record {
     }
 
     exists() {
-        return !this[IS_DELETED_SYM];
+        return this._.existsSignal();
     }
 
     /** @param {Record} record */
     eq(record) {
-        return toRaw(this)._raw === toRaw(record)?._raw;
+        return this === record;
     }
 
     /** @param {Record} record */
@@ -397,7 +416,7 @@ export class Record {
         if (!collection) {
             return false;
         }
-        return collection.some((record) => toRaw(record)._raw.eq(this));
+        return collection.some((record) => record.eq(this));
     }
 
     /** @param {Record[]|RecordList} collection */
@@ -406,25 +425,50 @@ export class Record {
     }
 
     /**
-     * Register an `onChange()`. Equivalent to `onChange` but auto-saves the disposeFn in the record and store,
-     * so that this is automatically disposed on record deletion or in-between tests.
+     * Observe changes: dependencies function + callback receiving the dep
+     * values, auto-disposed with the record. The dep values act as a memo
+     * (same values = no callback) and the callback may return a cleanup,
+     * invoked before the next callback and on dispose (@see onChange in
+     * misc). Both functions are bound to the record proxy.
      *
-     * @param  {...any} args
+     * @template {any[]} T
+     * @param {() => T} dependencies
+     * @param {import("@mail/utils/common/misc").OnChangeCallback<T>} callback
+     * @param {import("@mail/utils/common/misc").OnChangeOptions} [options]
      */
-    registerOnChange(...args) {
-        const disposeFn = onChange(...args);
-        this._registerDisposeFn(disposeFn);
-    }
-
-    /**
-     * Register a `Record.onChange()`. Equivalent to `Record.onChange` but auto-saves the disposeFn in the record and store,
-     * so that this is automatically disposed on record deletion or in-between tests.
-     *
-     * @param  {...any} args
-     */
-    registerRecordOnChange(...args) {
-        const disposeFn = Record.onChange(...args);
-        this._registerDisposeFn(disposeFn);
+    onChange(dependencies, callback, options) {
+        const record = this;
+        const { immediate, ...runnerOptions } = options ?? {};
+        let runner;
+        record._registerDisposeFn(
+            immediateEffect(function onChangeAfterConstructing() {
+                if (untrack(() => record._.constructing())) {
+                    // hold a registration made while the record is being
+                    // created: the deps and the initial run must observe the
+                    // complete record (ids assigned, inherits computes
+                    // applied). Subscribe only while held: the release run
+                    // reads nothing, dropping the subscription.
+                    void record._.constructing();
+                    return;
+                }
+                if (!runner) {
+                    runner = makeChangeRunner(
+                        dependencies.bind(record),
+                        callback.bind(record),
+                        runnerOptions
+                    );
+                    if (untrack(() => !record._.onChangesObserving())) {
+                        // released from the constructing hold: the baseline
+                        // above is captured for ALL the record's held
+                        // registrations before any of them starts observing
+                        // and running (@see RecordInternal.onChangesObserving)
+                        void record._.onChangesObserving();
+                        return;
+                    }
+                }
+                record._registerDisposeFn(observeChangeRunner(runner, immediate));
+            })
+        );
     }
 
     /**
@@ -484,10 +528,18 @@ export class Record {
         }
         ongoing.seenRecords.add(this.localId);
 
-        const recordProxy = this;
-        const record = toRaw(recordProxy)._raw;
+        const record = this;
         const Model = record.Model;
-        const data = { ...recordProxy };
+        const data = { ...record };
+        for (const name of Object.keys(data)) {
+            // drop an undeclared attr holding undefined: a read of an unknown
+            // property (e.g. hoot probing record.nodeName) backs it by a signal
+            // to stay reactive (@see proxyGet), which the spread would otherwise
+            // serialize as a phantom field; a dynamic attr set to a value keeps.
+            if (!Model._.fields.has(name) && data[name] === undefined) {
+                delete data[name];
+            }
+        }
         for (const name of Model._.fields.keys()) {
             if (Model._.fieldsCompute.has(name)) {
                 delete data[name];
@@ -495,24 +547,15 @@ export class Record {
             }
             const fullFieldName = prefix ? `${prefix}.${name}` : name;
             if (isMany(Model, name)) {
-                data[name] = record._proxyInternal[name].map((recordProxy) => {
-                    const record = toRaw(recordProxy)._raw;
-                    return record._toDataRelationalRecord.call(
-                        record._proxyInternal,
-                        ongoing,
-                        fullFieldName
-                    );
-                });
-            } else if (isOne(Model, name)) {
-                const otherRecord = toRaw(record._proxyInternal[name])?._raw;
-                data[name] = otherRecord?._toDataRelationalRecord.call(
-                    otherRecord._proxyInternal,
-                    ongoing,
-                    fullFieldName
+                data[name] = record[name].map((otherRecord) =>
+                    otherRecord._toDataRelationalRecord(ongoing, fullFieldName)
                 );
+            } else if (isOne(Model, name)) {
+                const otherRecord = record[name];
+                data[name] = otherRecord?._toDataRelationalRecord(ongoing, fullFieldName);
             } else {
                 // fields.Attr()
-                const value = recordProxy[name];
+                const value = record[name];
                 if (Model._.fieldsType.get(name) === "datetime" && value) {
                     data[name] = serializeDateTime(value);
                 } else if (Model._.fieldsType.get(name) === "date" && value) {
@@ -526,7 +569,7 @@ export class Record {
         }
 
         this._cleanupData(data);
-        const modelName = record.Model.getName();
+        const modelName = Model.getName();
         ongoing.storeData[modelName] ||= [];
         ongoing.storeData[modelName].push(data);
     }
@@ -549,4 +592,5 @@ export class Record {
         return data;
     }
 }
-Record.register();
+untrackFunctions(Record, ["insert", "new"]);
+untrackFunctions(Record.prototype, ["delete", "update"]);
