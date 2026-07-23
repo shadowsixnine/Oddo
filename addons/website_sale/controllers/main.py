@@ -2051,9 +2051,12 @@ class WebsiteSale(payment_portal.PaymentPortal):
         if visitor_sudo:
             domain = [("visitor_id", "=", visitor_sudo.id)]
             if product_id:
-                domain += [("product_id", "=", int(product_id))]
+                domain += [("res_model", "=", "product.product"), ("res_id", "=", int(product_id))]
             else:
-                domain += [("product_id.product_tmpl_id", "=", int(product_template_id))]
+                product_variant_ids = self.env["product.product"].sudo().search(
+                    [("product_tmpl_id", "=", int(product_template_id))]
+                ).ids
+                domain += [("res_model", "=", "product.product"), ("res_id", "in", product_variant_ids)]
             self.env["website.track"].sudo().search(domain).unlink()
         return {}
 
