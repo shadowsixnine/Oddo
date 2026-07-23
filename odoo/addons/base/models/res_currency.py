@@ -193,9 +193,12 @@ class Currency(models.Model):
         self.ensure_one()
         def _num2words(number, lang):
             try:
-                return num2words(number, lang=lang).title()
+                words = num2words(number, lang=lang)
             except NotImplementedError:
                 return num2words(number, lang='en').title()
+            if lang.split('_')[0] == 'es':
+                words = words.replace("veintiuno", "veintiún").replace("uno", "un")
+            return words.title()
 
         if num2words is None:
             logging.getLogger(__name__).warning("The library 'num2words' is missing, cannot render textual amounts.")
