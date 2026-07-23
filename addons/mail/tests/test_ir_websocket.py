@@ -62,3 +62,121 @@ class TestIrWebsocket(WebsocketCase):
             except ws._exceptions.WebSocketTimeoutException:
                 timeout_occurred = True
             self.assertTrue(timeout_occurred)
+<<<<<<< 6fd9d2bb434bf96f19d2444d3e6a118df9e879ec
+||||||| 892efe11ffd04e2c9af8ab5baf2d1917970cf1c7
+
+    def test_receive_missed_presences_on_subscribe(self):
+        bob = new_test_user(self.env, login="bob_user", groups="base.group_user")
+        session = self.authenticate("bob_user", "bob_user")
+        websocket = self.websocket_connect(cookie=f"session_id={session.sid};")
+        self.env["mail.presence"]._update_presence(bob)
+        self.env.cr.precommit.run()  # trigger the creation of bus.bus records
+        self.subscribe(
+            websocket,
+            [f"odoo-presence-res.partner_{bob.partner_id.id}"],
+            self.env["bus.bus"]._bus_last_id(),
+        )
+        self.trigger_notification_dispatching([(bob.partner_id, "presence")])
+        notification = json.loads(websocket.recv())[0]
+        self._close_websockets()
+        bus_record = self.env["bus.bus"].search([("id", "=", int(notification["id"]))])
+        self.assertEqual(
+            bus_record.channel,
+            json_dump(channel_with_db(self.env.cr.dbname, bob.partner_id)),
+        )
+        self.assertEqual(notification["message"]["type"], "bus.bus/im_status_updated")
+        self.assertEqual(notification["message"]["payload"]["im_status"], "online")
+        self.assertEqual(notification["message"]["payload"]["presence_status"], "online")
+        self.assertEqual(notification["message"]["payload"]["partner_id"], bob.partner_id.id)
+
+    def test_receive_others_missed_presences_on_subscribe(self):
+        bob = new_test_user(self.env, login="bob_user", groups="base.group_user")
+        away_user = new_test_user(self.env, login="idler", groups="base.group_user")
+        session = self.authenticate("bob_user", "bob_user")
+        websocket = self.websocket_connect(cookie=f"session_id={session.sid};")
+        self.env["mail.presence"]._update_presence(away_user, (AWAY_TIMER + 1) * 1000)
+        self.env.cr.precommit.run()  # trigger the creation of bus.bus records
+        self.subscribe(
+            websocket,
+            [f"odoo-presence-res.partner_{away_user.partner_id.id}"],
+            self.env["bus.bus"]._bus_last_id(),
+        )
+        self.trigger_notification_dispatching([(away_user.partner_id, "presence")])
+        notification = json.loads(websocket.recv())[0]
+        self._close_websockets()
+        bus_record = self.env["bus.bus"].search([("id", "=", int(notification["id"]))])
+        self.assertEqual(
+            bus_record.channel,
+            json_dump(channel_with_db(self.env.cr.dbname, bob.partner_id)),
+        )
+        self.assertEqual(notification["message"]["type"], "bus.bus/im_status_updated")
+        self.assertEqual(notification["message"]["payload"]["im_status"], "away")
+        self.assertEqual(notification["message"]["payload"]["presence_status"], "away")
+        self.assertEqual(notification["message"]["payload"]["partner_id"], away_user.partner_id.id)
+=======
+
+    def test_receive_missed_presences_on_subscribe(self):
+        bob = new_test_user(self.env, login="bob_user", groups="base.group_user")
+        session = self.authenticate("bob_user", "bob_user")
+        websocket = self.websocket_connect(cookie=f"session_id={session.sid};")
+        self.env["mail.presence"]._update_presence(bob)
+        self.env.cr.precommit.run()  # trigger the creation of bus.bus records
+        self.subscribe(
+            websocket,
+            [f"odoo-presence-res.partner_{bob.partner_id.id}"],
+            self.env["bus.bus"]._bus_last_id(),
+        )
+        self.trigger_notification_dispatching([(bob.partner_id, "presence")])
+        notification = json.loads(websocket.recv())[0]
+        self._close_websockets()
+        bus_record = self.env["bus.bus"].search([("id", "=", int(notification["id"]))])
+        self.assertEqual(
+            bus_record.channel,
+            json_dump(channel_with_db(self.env.cr.dbname, bob.partner_id)),
+        )
+        self.assertEqual(notification["message"]["type"], "bus.bus/im_status_updated")
+        self.assertEqual(notification["message"]["payload"]["im_status"], "online")
+        self.assertEqual(notification["message"]["payload"]["presence_status"], "online")
+        self.assertEqual(notification["message"]["payload"]["partner_id"], bob.partner_id.id)
+
+    def test_receive_others_missed_presences_on_subscribe(self):
+        bob = new_test_user(self.env, login="bob_user", groups="base.group_user")
+        away_user = new_test_user(self.env, login="idler", groups="base.group_user")
+        session = self.authenticate("bob_user", "bob_user")
+        websocket = self.websocket_connect(cookie=f"session_id={session.sid};")
+        self.env["mail.presence"]._update_presence(away_user, (AWAY_TIMER + 1) * 1000)
+        self.env.cr.precommit.run()  # trigger the creation of bus.bus records
+        self.subscribe(
+            websocket,
+            [f"odoo-presence-res.partner_{away_user.partner_id.id}"],
+            self.env["bus.bus"]._bus_last_id(),
+        )
+        self.trigger_notification_dispatching([(away_user.partner_id, "presence")])
+        notification = json.loads(websocket.recv())[0]
+        self._close_websockets()
+        bus_record = self.env["bus.bus"].search([("id", "=", int(notification["id"]))])
+        self.assertEqual(
+            bus_record.channel,
+            json_dump(channel_with_db(self.env.cr.dbname, bob.partner_id)),
+        )
+        self.assertEqual(notification["message"]["type"], "bus.bus/im_status_updated")
+        self.assertEqual(notification["message"]["payload"]["im_status"], "away")
+        self.assertEqual(notification["message"]["payload"]["presence_status"], "away")
+        self.assertEqual(notification["message"]["payload"]["partner_id"], away_user.partner_id.id)
+
+    def test_subscribe_discuss_category_without_token(self):
+        new_test_user(self.env, login="bob_user", groups="base.group_user")
+        session = self.authenticate("bob_user", "bob_user")
+        category = self.env["discuss.category"].create({"name": "favorites"})
+        websocket = self.websocket_connect(cookie=f"session_id={session.sid};")
+        self.subscribe(
+            websocket,
+            [f"discuss.category_{category.id}"],
+            self.env["bus.bus"]._bus_last_id(),
+        )
+        category._bus_send("sanity_check", None)
+        self.trigger_notification_dispatching(category)
+        notifications = json.loads(websocket.recv())
+        self.assertEqual(len(notifications), 1)
+        self.assertEqual(notifications[0]["message"]["type"], "sanity_check")
+>>>>>>> 6d89e5df55bee805d61c3c8b24f77599183fea20
