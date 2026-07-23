@@ -86,7 +86,8 @@ registry.category('website_custom_menus').add('website.menu_optimize_seo', {
     Component: OptimizeSEODialog,
     isDisplayed: (env) => env.services.website.currentWebsite
         && env.services.website.isRestrictedEditor
-        && !!env.services.website.currentWebsite.metadata.canOptimizeSeo,
+        && !!env.services.website.currentWebsite.metadata.canOptimizeSeo
+        && !(/\/r\?u=/.test(env.services.website.currentWebsite.metadata.path)),
 });
 registry.category('website_custom_menus').add('website.menu_ace_editor', {
     openWidget: (services) => services.website.context.showResourceEditor = true,
