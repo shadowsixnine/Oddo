@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import ast
 import codecs
 import fnmatch
 import functools
@@ -16,7 +17,6 @@ import json
 import locale
 import logging
 import os
-import polib
 import re
 import tarfile
 import typing
@@ -27,25 +27,34 @@ from datetime import datetime
 from difflib import get_close_matches
 from os.path import join
 from pathlib import Path
-from tokenize import generate_tokens, STRING, NEWLINE, INDENT, DEDENT
+from tokenize import DEDENT, INDENT, NEWLINE, STRING, generate_tokens
 
+import polib
 from babel.messages import extract
 from lxml import etree, html
-from markupsafe import escape, Markup
+from markupsafe import Markup, escape
 from psycopg2.extras import Json
 
 import odoo
 from odoo.exceptions import UserError, ValidationError
+
 from .config import config
 from .i18n import format_list
-from .misc import file_open, file_path, frozendict, split_every, OrderedSet, SKIPPED_ELEMENT_TYPES
+from .misc import (
+    SKIPPED_ELEMENT_TYPES,
+    OrderedSet,
+    file_open,
+    file_path,
+    frozendict,
+    split_every,
+)
 from .sql import SQL
 
 if typing.TYPE_CHECKING:
     import types
-
     from collections.abc import Callable
     from typing import Literal
+
     from odoo.api import Environment
     from odoo.orm.fields_textual import BaseString
 
@@ -446,6 +455,28 @@ def is_text(term):
     return next(it, None) is None
 
 
+def dict_values_translate(callback, value: str) -> str:
+    """Translate the values of dicts present in the given Python expression (``value``) using ``callback``.
+
+    It just passes through if the given value is not a valid Python expression or if it does not contain any dicts.
+    """
+
+    try:
+        expr = ast.parse(value, mode='exec')
+    except Exception:  # ruff:ignore[blind-except]
+        # There are several exceptions that can occur when parsing user-editable input. Better safe than sorry.
+        return value
+
+    class DictValueTranslator(ast.NodeTransformer):
+        def visit_Dict(self, node: ast.Dict) -> ast.Dict:
+            for i, val_node in enumerate(node.values):
+                if isinstance(val_node, ast.Constant) and isinstance(val_node.value, str):
+                    node.values[i] = ast.Constant(value=callback(val_node.value) or val_node.value)
+            return node
+
+    return ast.unparse(DictValueTranslator().visit(expr))
+
+
 xml_translate.get_text_content = get_text_content
 html_translate.get_text_content = get_text_content
 
@@ -459,6 +490,7 @@ xml_translate.term_adapter = xml_term_adapter
 
 FIELD_TRANSLATE['html_translate'] = html_translate
 FIELD_TRANSLATE['xml_translate'] = xml_translate
+FIELD_TRANSLATE['dict_values_translate'] = dict_values_translate
 
 
 """
