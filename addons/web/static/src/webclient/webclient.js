@@ -47,9 +47,9 @@ export class WebClient extends Component {
                 document.body.style.pointerEvents = "auto";
             }
         });
-        useBus(this.env.bus, "ACTION_MANAGER:UI-UPDATED", ({ detail: mode }) => {
-            if (mode !== "new") {
-                this.state.fullscreen = mode === "fullscreen";
+        useBus(this.env.bus, "ACTION_MANAGER:UPDATE", ({ detail: info }) => {
+            if ("fullscreen" in info) {
+                this.state.fullscreen = info.fullscreen;
             }
         });
         useBus(this.env.bus, "WEBCLIENT:LOAD_DEFAULT_APP", this._loadDefaultApp);
