@@ -446,7 +446,7 @@ class MailingMailing(models.Model):
 
     def _compute_mailing_model_id(self):
         """Compute acts as default, this avoids issues when the field is made compute stored in overrides."""
-        self.filtered(lambda m: not m.mailing_model_id).mailing_model_id = self.env.ref('mass_mailing.model_mailing_contact').id
+        self.filtered(lambda m: not m.mailing_model_id).mailing_model_id = self.env.ref('mass_mailing.model_mailing_list').id
 
     @api.depends('mailing_model_id')
     def _compute_mailing_on_mailing_list(self):
