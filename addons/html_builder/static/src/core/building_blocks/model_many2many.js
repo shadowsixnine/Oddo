@@ -1,15 +1,17 @@
-import { Component, onWillStart, useEffect, props, proxy, status, t } from "@odoo/owl";
+import { useCachedModel } from "@html_builder/core/cached_model_utils";
+import { basicContainerBuilderComponentProps, useDomState } from "@html_builder/core/utils";
+import { Component, onWillStart, props, proxy, status, t, useEffect } from "@odoo/owl";
 import { uniqueId } from "@web/core/utils/functions";
 import { useService } from "@web/core/utils/hooks";
-import { useDomState } from "@html_builder/core/utils";
-import { useCachedModel } from "@html_builder/core/cached_model_utils";
-import { BuilderComponent } from "./builder_component";
 import { BasicMany2Many } from "./basic_many2many";
+import { BuilderComponent } from "./builder_component";
 
 export class ModelMany2Many extends Component {
+    static components = { BuilderComponent, BasicMany2Many };
     static template = "html_builder.ModelMany2Many";
+
     props = props({
-        //...basicContainerBuilderComponentProps,
+        ...basicContainerBuilderComponentProps,
         baseModel: t.string(),
         recordId: t.number(),
         m2oField: t.string(),
@@ -19,9 +21,7 @@ export class ModelMany2Many extends Component {
         createAction: t.string().optional(),
         id: t.string().optional(),
         // currently always allowDelete
-        applyTo: t.string().optional(),
     });
-    static components = { BuilderComponent, BasicMany2Many };
 
     setup() {
         this.fields = useService("field");
