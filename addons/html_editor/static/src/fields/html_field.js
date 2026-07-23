@@ -213,16 +213,16 @@ export class HtmlField extends Component {
 
     /**
      * @param {HTMLElement} content
-     * @returns {Array<Promise>}
+     * @returns {Promise<Array>}
      */
     savePendingImages(content) {
-        return this.editor.trigger("on_save_pending_images_handlers", content);
+        return Promise.all(this.editor.trigger("on_save_pending_images_handlers", content));
     }
 
     async getEditorContent() {
         this.editor.trigger("before_clean_for_save_with_pending_images_handlers");
         const content = this.editor.getElContent();
-        await Promise.all(this.savePendingImages(content));
+        await this.savePendingImages(content);
         return content;
     }
 

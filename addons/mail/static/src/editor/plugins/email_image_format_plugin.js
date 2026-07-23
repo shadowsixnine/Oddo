@@ -85,8 +85,8 @@ export class EmailImageFormatPlugin extends Plugin {
             });
         };
         this.forEachSvg(generateNodeId, this.editable);
-        this.forEachImg(generateHTMLId, this.editable);
-        this.forEachBackgroundImg(generateHTMLId, this.editable);
+        this.forEachImg(generateNodeId, this.editable);
+        this.forEachBackgroundImg(generateNodeId, this.editable);
     }
 
     cleanupImageIdentity(editable) {
@@ -235,7 +235,7 @@ export class EmailImageFormatPlugin extends Plugin {
             return;
         }
         const data = { ...el.dataset, ...(await loadImageInfo(el)) };
-        if (!data.mimetypeBeforeConversion || !data.originalSrc) {
+        if (!data.originalSrc) {
             // If the SVG/WEBP data image was not related to an attachment,
             // there is an issue. (retry? crash?)
             return; // TODO EGGMAIL: throw error?
