@@ -1,4 +1,4 @@
-import { Component, onPatched, props, signal, t } from "@odoo/owl";
+import { Component, onMounted, onPatched, props, signal, t } from "@odoo/owl";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { getActiveHotkey } from "@web/core/hotkeys/hotkey_service";
@@ -22,7 +22,14 @@ export class SectionRow extends Component {
     InputRef = signal(null);
 
     setup() {
+        onMounted(() => {
+            // New (sub)section
+            if (this.props.editing) {
+                this.InputRef()?.focus();
+            }
+        });
         onPatched(() => {
+            // Renaming (sub)section
             if (this.props.editing) {
                 this.InputRef()?.focus();
             }

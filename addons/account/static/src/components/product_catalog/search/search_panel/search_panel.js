@@ -30,7 +30,7 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
 
         this.state = proxy({
             ...this.state,
-            editingSection: false,
+            editingSectionId: undefined,
             sections: [],
             totalUntaxedAmount: 0.0,
         });
@@ -91,7 +91,7 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
                 return Boolean(node.parent_id) === Boolean(targetParentId);
             },
 
-            preventDrag: () => this.state.editingSection,
+            preventDrag: () => this.editingSection,
 
             onDrop: (params) => this.resequenceSections(params),
         });
@@ -110,6 +110,10 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
         return this.env.searchModel.filterBySection;
     }
 
+    get editingSection() {
+        return this.editingSectionId !== undefined;
+    }
+
     formatAmount(amount) {
         return formatCurrency(amount, this.currencyId);
     }
@@ -125,7 +129,7 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
     }
 
     enableSectionInput(parentId = null) {
-        if (this.state.editingSection) {
+        if (this.editingSection) {
             // forbid editing another line when one is still being edited
             return;
         }
@@ -145,12 +149,11 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
         } else {
             this.state.sections.push(newSection);
         }
-        this.setSelectedSection(false);
-        this.state.editingSection = true;
+        this.state.editingSectionId = false;
     }
 
     enableRenameSectionInput(sectionId) {
-        this.state.editingSection = true;
+        this.state.editingSectionId = sectionId;
         this.setSelectedSection(sectionId);
     }
 
@@ -177,8 +180,11 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
                 );
             }
             this.state.sections = this.state.sections.filter((section) => section.id !== false);
+
+            // focus back on the parent/first section since the (sub)section creation was cancelled
+            this.setSelectedSection(newSection.parent_id || this.state.sections[0]?.id);
         }
-        this.state.editingSection = false;
+        this.state.editingSectionId = undefined;
     }
 
     toggleSection(sectionId) {
@@ -270,7 +276,7 @@ export class AccountProductCatalogSearchPanel extends SearchPanel {
             });
             section.name = name;
         }
-        this.state.editingSection = false;
+        this.state.editingSectionId = undefined;
     }
 
     async resequenceSections({ element, parent, next }) {
