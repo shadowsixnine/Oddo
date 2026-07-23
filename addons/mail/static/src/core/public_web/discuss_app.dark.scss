@@ -1,0 +1,6 @@
+.o-mail-DiscussApp-sidebar .o-mail-NotificationItem {
+    &:hover, &.o-active {
+        backdrop-filter: none;
+        background-color: rgba($o-enterprise-action-color, 0.15);
+    }
+}

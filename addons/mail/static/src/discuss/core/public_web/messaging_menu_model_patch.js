@@ -75,6 +75,14 @@ const messagingMenuPatch = {
                         subtitle: _t("Find channels to follow below"),
                         component: MessagingMenuEmptyChannel,
                     },
+                    filters: [
+                        {
+                            id: "channel_unread",
+                            text: _t("Unread"),
+                            includesChannel: (c) =>
+                                Boolean(c.importantCounter ?? c.needactionCounter),
+                        },
+                    ],
                     actions:
                         this.store.self_user?.share === false
                             ? [

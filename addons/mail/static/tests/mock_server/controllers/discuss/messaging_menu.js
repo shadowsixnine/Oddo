@@ -63,6 +63,9 @@ export const messagingMenuHelpers = {
         if (tab_id === "chat" && filter_id === "chat_unread") {
             return [["self_member_id.is_unread", "=", true]];
         }
+        if (tab_id === "channel" && filter_id === "channel_unread") {
+            return [["self_member_id.is_unread", "=", true]];
+        }
         return null;
     },
     _get_menu_tab_priority_domain(env, tab_id) {
