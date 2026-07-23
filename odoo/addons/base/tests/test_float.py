@@ -277,3 +277,22 @@ class TestFloatPrecision(TransactionCase):
         amount_test = currency.amount_to_text(0.28)
         self.assertNotEqual(amount_test, amount_target,
                             "Amount in text should not depend on float representation")
+
+    def test_amount_to_text_es_20(self):
+        """ Spanish apocopates "uno" to "un" before a masculine noun: the
+        thousands ("trescientos un mil") and the currency unit label
+        ("un peso", "veintiún pesos"). """
+        self.env['res.lang']._activate_lang('es_MX')
+        currency = self.env.ref('base.MXN').with_context(lang='es_MX')
+
+        for amount, expected_words in [
+            (1.00, 'Un Pesos'),
+            (21.00, 'Veintiún Pesos'),
+            (101.00, 'Ciento Un Pesos'),
+            (1001.00, 'Mil Un Pesos'),
+            (2301439.88, 'Dos Millones Trescientos Un Mil Cuatrocientos Treinta Y Nueve Pesos'),
+        ]:
+            with self.subTest(amount=amount):
+                amount_words = currency.amount_to_text(amount)
+                self.assertIn(expected_words, amount_words)
+                self.assertNotIn('Uno', amount_words)
