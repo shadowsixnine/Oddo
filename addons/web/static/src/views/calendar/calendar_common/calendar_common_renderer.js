@@ -267,13 +267,24 @@ export class CalendarCommonRenderer extends Component {
         return convertRecordToEvent(record);
     }
     getPopoverProps(record) {
+        const { model } = this.props;
+        const color = getColor(record.colorIndex);
         return {
-            model: this.props.model,
+            model,
             record,
-            context: this.props.model.meta.context,
+            resId: record.id,
+            popover: model.meta.popover,
+            fields: model.meta.fields,
+            resModel: model.resModel,
+            readonly: !model.canEdit,
+            rootClass: `o_cw_popover position-relative d-flex flex-column overflow-hidden o_calendar_color_${
+                typeof color === "number" ? color : 0
+            }`,
+            closeButtonClass: "o_cw_popover_close",
+            context: model.meta.context,
             openRecord: () => this.props.editRecord(record),
             deleteRecord: () => this.props.deleteRecord(record),
-            reloadOnClose: () => this.props.model.load(),
+            reloadOnClose: () => model.load(),
         };
     }
     openPopover(target, record) {

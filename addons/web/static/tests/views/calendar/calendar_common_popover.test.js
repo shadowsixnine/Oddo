@@ -65,24 +65,34 @@ const FAKE_RECORD = {
 };
 
 const FAKE_PROPS = {
-    model: FAKE_MODEL,
-    record: FAKE_RECORD,
     openRecord() {},
     deleteRecord() {},
     close() {},
 };
 
-async function start({ arch, model = FAKE_MODEL, ...props } = {}) {
+async function start({ arch, model = FAKE_MODEL, record = FAKE_RECORD, ...props } = {}) {
+    let popover = model.meta.popover;
     if (arch) {
-        const { popover } = new CalendarArchParser().parse(
+        ({ popover } = new CalendarArchParser().parse(
             parseXML(arch),
             { fake: { fields: FAKE_FIELDS } },
             "fake"
-        );
-        model = { ...model, meta: { ...model.meta, popover } };
+        ));
     }
     await mountWithCleanup(CalendarCommonPopover, {
-        props: { ...FAKE_PROPS, ...props, model },
+        props: {
+            ...FAKE_PROPS,
+            ...props,
+            model,
+            record,
+            popover,
+            fields: model.meta.fields,
+            resModel: model.resModel,
+            resId: record.id,
+            readonly: !model.canEdit,
+            rootClass:
+                "o_cw_popover position-relative d-flex flex-column overflow-hidden o_calendar_color_0",
+        },
     });
 }
 

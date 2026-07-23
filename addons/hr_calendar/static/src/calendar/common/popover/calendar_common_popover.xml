@@ -30,7 +30,7 @@
             </Record>
         </t>
         <t t-else="">
-            <t t-call="web.CalendarCommonPopover"/>
+            <t t-call="web.CardPopover"/>
         </t>
     </t>
 
