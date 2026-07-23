@@ -96,9 +96,15 @@ export class DeviceSelect extends Component {
         switch (this.props.kind) {
             case "audioinput":
                 this.store.settings.setAudioInputDevice(ev.target.value);
+                if (!this.store.rtc.localSession) {
+                    this.store.rtc.askForBrowserPermission({ audio: true });
+                }
                 return;
             case "videoinput":
                 this.store.settings.setCameraInputDevice(ev.target.value);
+                if (!this.store.rtc.localSession) {
+                    this.store.rtc.askForBrowserPermission({ video: true });
+                }
                 return;
             case "audiooutput":
                 this.store.settings.setAudioOutputDevice(ev.target.value);
