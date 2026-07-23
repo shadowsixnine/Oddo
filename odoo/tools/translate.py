@@ -848,10 +848,10 @@ class StoredTranslations(dict):
         for source_term, lang2term in translation_dictionary.items():
             for lang, translated_term in lang2term.items():
                 if include_identical or source_term != translated_term:
-                    result[lang][source_term] = translated_term
+                    result.setdefault(lang, {})[source_term] = translated_term
 
         if include_identical:
-            for lang in env['res.lang']._get_active_by('code'):
+            for lang in env['res.lang'].get_active_by('code') if target_langs is None else target_langs:
                 if lang not in result:
                     result[lang] = {source_term: source_term for source_term in translation_dictionary}
 
