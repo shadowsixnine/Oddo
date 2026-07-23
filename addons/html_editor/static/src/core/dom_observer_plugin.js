@@ -86,15 +86,16 @@ export const EDITOR_MUTATION_TYPES = /** @type {const} */ ({
  * without losing references and to allow as JSON payload.
  *
  * @template { EditorMutationType } [T=EditorMutationType]
- * @typedef { Extract<|
- *     (Omit<EditorMutation<"attributes">, "target"> & { nodeId: NodeId })
- *   | (Omit<EditorMutation<"classList">, "target"> & { nodeId: NodeId })
- *   | (Omit<EditorMutation<"characterData">, "target"> & { nodeId: NodeId })
- *   | (Omit<EditorMutation<"classList">, "target"> & { nodeId: NodeId })
- *   | (Omit<EditorMutation<"add">, "target" | "previousSibling" | "nextSibling" | "tree" | "parent"> & { nodeId: NodeId, previousNodeId: NodeId, nextNodeId: NodeId, serializedNode: SerializedNode, parentNodeId: NodeId })
- *   | (Omit<EditorMutation<"remove">, "target" | "previousSibling" | "nextSibling" | "tree" | "parent"> & { nodeId: NodeId, previousNodeId: NodeId, nextNodeId: NodeId, serializedNode: SerializedNode, parentNodeId: NodeId }),
- *   { type: T }
- * > } SerializedMutation
+ * @typedef { { nodeId: NodeId, isAutomatic?: boolean }
+ *   & Extract<|
+ *       (Omit<EditorMutation<"attributes">, "target">)
+ *     | (Omit<EditorMutation<"classList">, "target">)
+ *     | (Omit<EditorMutation<"characterData">, "target">)
+ *     | (Omit<EditorMutation<"classList">, "target">)
+ *     | (Omit<EditorMutation<"add">, "target" | "previousSibling" | "nextSibling" | "tree" | "parent"> & { previousNodeId: NodeId, nextNodeId: NodeId, serializedNode: SerializedNode, parentNodeId: NodeId })
+ *     | (Omit<EditorMutation<"remove">, "target" | "previousSibling" | "nextSibling" | "tree" | "parent"> & { previousNodeId: NodeId, nextNodeId: NodeId, serializedNode: SerializedNode, parentNodeId: NodeId }),
+ *     { type: T }
+ *   > } SerializedMutation
  */
 
 /** @typedef { WeakMap<NativeMutation<"childList">, { added: Tree[], removed: Tree[] }> } ChildListToTreesMap */
@@ -148,6 +149,14 @@ export class DomObserverPlugin extends Plugin {
             this.triggerContentUpdated();
             this.clearStage();
         },
+        on_will_normalize_handlers: () => {
+            this.flush();
+        },
+        on_normalized_handlers: () => {
+            for (const mutation of this.flush()) {
+                mutation.isAutomatic = true;
+            }
+        },
 
         // Remote / Rebase
         on_will_rebase_history_handlers: () => {
@@ -164,7 +173,7 @@ export class DomObserverPlugin extends Plugin {
         on_remote_history_commit_applied_handlers: (newCommit) => {
             const root =
                 this.getMutationsCommonAncestor(newCommit.data.mutations || []) || this.editable;
-            this.processThrough("normalize_processors", root);
+            this.normalizeDom(root);
         },
 
         // Apply / Revert
@@ -241,6 +250,7 @@ export class DomObserverPlugin extends Plugin {
     };
 
     setup() {
+        // this.normalizingStack = 0;
         this.mutationFilteredClasses = new Set(this.getResource("system_classes"));
         this.mutationFilteredAttributes = new Set(this.getResource("system_attributes"));
         this.observer = new MutationObserver((mutations) => this.stagePendingMutations(mutations));
@@ -420,7 +430,7 @@ export class DomObserverPlugin extends Plugin {
             // Normalize the mutated nodes. Note: this can cause other commits
             // to be written.
             const commitRoot = this.getMutationsCommonAncestor(this.mutations) || this.editable;
-            this.processThrough("normalize_processors", commitRoot);
+            this.normalizeDom(commitRoot);
             if (!hasRelatedCommit) {
                 this.trigger("on_pending_mutations_normalized_handlers");
             }

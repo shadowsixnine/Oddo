@@ -608,7 +608,7 @@ export class CollaborationOdooPlugin extends Plugin {
             this.editable.replaceChildren(this.dependencies.baseContainer.createBaseContainer());
         }
         this.handleHistoryIds();
-        this.processThrough("normalize_processors", this.editable);
+        this.normalizeDom(this.editable);
 
         this.dependencies.history.reset();
 
