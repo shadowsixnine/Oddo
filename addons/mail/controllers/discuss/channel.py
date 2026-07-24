@@ -58,8 +58,22 @@ class DiscussChannelWebclientController(WebclientController):
 
     @store_handler("channels_as_member", audience="everyone")
     def store_channels_as_member(self, store: Store):
+        user, guest = request.env["res.users"]._get_current_persona()
         channels = request.env["discuss.channel"].search_fetch(
-            [("channel_member_ids", "any", [("is_self", "=", True), ("is_pinned", "=", True)])],
+            Domain.OR(
+                [
+                    Domain(
+                        "channel_member_ids",
+                        "any",
+                        [
+                            ("is_self", "=", True),
+                            ("is_pinned", "=", True),
+                        ],
+                    ),
+                    Domain("pending_members_user", "in", user.id),
+                    Domain("pending_members_guest", "in", guest.id),
+                ]
+            ),
         )
         request.update_context(
             channels=request.env.context["channels"] | channels,

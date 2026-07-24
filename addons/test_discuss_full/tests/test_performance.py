@@ -44,9 +44,10 @@ class TestDiscussFullPerformance(HttpCase, MailCommon):
     #       - search hr_leave (_compute_leave_status)
     _query_count_init_store = 21
     # Queries for _query_count_init_messaging (in order):
-    #   2: _search_is_member (for current user, first occurence _search_is_member for chathub given channel ids)
+    #   3: _search_is_member (for current user, first occurence _search_is_member for chathub given channel ids)
     #       - fetch res_users
     #       - fetch discuss_channel_member
+    #       - fetch discuss_channel_pending_user
     #   1. search discuss_channel (chathub given channel ids)
     #   1: search bus_bus (_bus_last_id)
     #   28: _process_request_for_all (discuss):
@@ -81,11 +82,12 @@ class TestDiscussFullPerformance(HttpCase, MailCommon):
     #           - search discuss_channel_res_groups_rel (group_ids)
     #           - fetch res_groups (group_public_id)
     #           - select the current db snapshot
-    _query_count_init_messaging = 32
+    _query_count_init_messaging = 33
     # Queries for _query_count_discuss_channels (in order):
-    #   3: _search_is_member (for current user, first occurence channels_as_member)
+    #   4: _search_is_member (for current user, first occurence channels_as_member)
     #       - fetch res_users
     #       - search discuss_channel_member
+    #       - search discuss_channel_pending_user
     #       - search_fetch discuss_channel
     #   1: search_count discuss_channel_member (store_has_hidden_channels)
     #   33: channel _to_store_defaults:
@@ -154,7 +156,7 @@ class TestDiscussFullPerformance(HttpCase, MailCommon):
     #       - fetch user (author)
     #       - fetch discuss_call_history
     #       - select the current db snapshot
-    _query_count_discuss_channels = 62
+    _query_count_discuss_channels = 63
 
     def setUp(self):
         super().setUp()
