@@ -41,7 +41,7 @@ patch(ProductConfiguratorDialog.prototype, {
      * @return {Boolean} - Whether all selected products can be sold.
      */
     canBeSold() {
-        return this.state.products.every(p => p.can_be_sold);
+        return this.state.products.every(p => p.can_be_sold && this._isQuantityAllowed(p, p.quantity));
     },
 
     /**
