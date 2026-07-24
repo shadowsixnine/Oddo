@@ -15,6 +15,10 @@ class L10nPhDiscountPrivilegeLineMixin(models.AbstractModel):
     _name = "l10n_ph.discount.privilege.line.mixin"
     _description = "Philippine Discount Privilege Line Mixin"
 
+    _display_type_field = "display_type"
+    _quantity_field = "quantity"
+    _price_unit_field = "price_unit"
+
     currency_id = fields.Many2one("res.currency", string="Currency")
 
     l10n_ph_discount_privilege_id = fields.Many2one(
@@ -54,41 +58,50 @@ class L10nPhDiscountPrivilegeLineMixin(models.AbstractModel):
 
     def _l10n_ph_skip_discount_amounts(self):
         self.ensure_one()
-        return bool(self.display_type)
+        return bool(getattr(self, self._display_type_field))
 
     def _l10n_ph_line_qty(self):
         self.ensure_one()
-        return self.quantity
-
-    def _l10n_ph_regular_discount_reference_price(self):
-        self.ensure_one()
-        if self.product_id:
-            return self.product_id.lst_price
-        return self.price_unit
+        return getattr(self, self._quantity_field)
 
     # --- price_unit adjustment with privilege FP ---
+
+    def _adjust_price_unit_from_privilege(self, price_unit, tax_ids):
+        """Compute the new price_unit and original_price_unit to set on the line
+        after applying (or removing) the privilege's fiscal position, without
+        writing to any model-specific field directly."""
+        self.ensure_one()
+        fiscal_position = self.l10n_ph_discount_privilege_id.fiscal_position_id
+        if fiscal_position:
+            tax_ids = self.l10n_ph_original_tax_ids or tax_ids
+            taxes_after_fp = fiscal_position.map_tax(tax_ids)
+            new_price_unit = tax_ids._adapt_price_unit_to_another_taxes(
+                price_unit=self.l10n_ph_original_price_unit or price_unit,
+                product=None,
+                original_taxes=tax_ids,
+                new_taxes=taxes_after_fp,
+                document_tax_mode=self.document_tax_mode,
+            )
+            original_price_unit = self.l10n_ph_original_price_unit or price_unit
+        elif self.l10n_ph_original_price_unit:
+            new_price_unit = self.l10n_ph_original_price_unit
+            original_price_unit = 0.0
+        else:
+            new_price_unit = price_unit
+            original_price_unit = 0.0
+        return new_price_unit, original_price_unit
 
     def _update_price_unit_from_privilege(self):
         """Save the original price_unit so it can be restored on removal, then
         adapts price_unit through the privilege's fiscal position (FP), or
         restores the original price_unit when the privilege is cleared."""
         for line in self:
-            fiscal_position = line.l10n_ph_discount_privilege_id.fiscal_position_id
-            if fiscal_position:
-                if not line.l10n_ph_original_price_unit and line.price_unit:
-                    line.l10n_ph_original_price_unit = line.price_unit
-                tax_ids = line.l10n_ph_original_tax_ids or line.tax_ids
-                taxes_after_fp = fiscal_position.map_tax(tax_ids)
-                line.price_unit = line.tax_ids._adapt_price_unit_to_another_taxes(
-                    price_unit=line.l10n_ph_original_price_unit,
-                    product=None,
-                    original_taxes=tax_ids,
-                    new_taxes=taxes_after_fp,
-                    document_tax_mode=line.document_tax_mode,
-                )
-            elif line.l10n_ph_original_price_unit:
-                line.price_unit = line.l10n_ph_original_price_unit
-                line.l10n_ph_original_price_unit = 0
+            price_unit = getattr(line, line._price_unit_field)
+            new_price_unit, original_price_unit = line._adjust_price_unit_from_privilege(
+                price_unit, line.tax_ids,
+            )
+            setattr(line, line._price_unit_field, new_price_unit)
+            line.l10n_ph_original_price_unit = original_price_unit
 
     # --- Computed taxes with privilege FP ---
 
@@ -128,8 +141,7 @@ class L10nPhDiscountPrivilegeLineMixin(models.AbstractModel):
         reported discount consistent with the FP tax treatment.
 
         Regular (non-privileged): explicit discount % back-computed from
-        price_subtotal, or inferred from pricelist/catalog list price vs. the
-        invoiced unit price. Never reported as a privilege discount."""
+        price_subtotal. Never reported as a privilege discount."""
         for line in self:
             if line._l10n_ph_skip_discount_amounts():
                 line.l10n_ph_regular_discount_amount = 0.0
@@ -155,20 +167,11 @@ class L10nPhDiscountPrivilegeLineMixin(models.AbstractModel):
             else:
                 line.l10n_ph_special_discount_amount = 0.0
                 if line.discount:
-                    # Back-calculate regular discount amount from price_subtotal.
                     line.l10n_ph_regular_discount_amount = (
                         line.price_subtotal * line.discount / (100.0 - line.discount)
                     )
                 else:
-                    reference_price = line._l10n_ph_regular_discount_reference_price()
-                    if line.price_unit and reference_price > line.price_unit:
-                        line.l10n_ph_regular_discount_amount = (
-                            line.price_subtotal
-                            * (reference_price - line.price_unit)
-                            / line.price_unit
-                        )
-                    else:
-                        line.l10n_ph_regular_discount_amount = 0.0
+                    line.l10n_ph_regular_discount_amount = 0.0
 
     # --- Preview helper for wizard ---
 
